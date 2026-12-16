@@ -22,16 +22,29 @@ kanban board, live dashboard analytics and a full activity audit trail — built
 ## Features
 
 - **Dashboard** — live stats from `GET /api/stats`: active projects, task counts, due-this-week,
-  overdue detection, an SVG donut chart of tasks by status, per-project progress bars and the
-  latest activity.
+  overdue detection, an SVG donut chart of tasks by status, per-project progress bars, a
+  **weekly completion bar chart**, **team workload bars** (open vs done per member) and the
+  latest activity. Charts are pure SVG/CSS — no chart library.
 - **Projects CRUD** — create, edit, delete; status (active / on hold / completed), accent colors,
   search, computed progress per project.
 - **Tasks CRUD** — title, description, project, assignee, status, priority, due date; inline
   status change, edit and delete.
 - **Search + filter + sort** — server-side via query parameters (`search`, `status`, `priority`,
   `projectId`, `assigneeId`, `sortBy`, `sortDir`), validated by zod.
-- **Kanban board** — four status columns, HTML5 drag-and-drop with optimistic updates, arrow
-  buttons for touch devices, per-column quick-add, project filter.
+- **Kanban board** — four status columns, HTML5 drag-and-drop with optimistic updates, card
+  lift/ghost + column drop highlight, arrow buttons for touch devices, per-column quick-add,
+  project filter.
+- **Calendar** — month grid of tasks by due date (Monday-first, today highlighted, overdue in
+  red); click a task to open its detail panel.
+- **Task comments** — discussion thread in the task panel (`GET/POST /api/tasks/[id]/comments`);
+  the author comes from the session, and posting writes an activity-log entry.
+- **Bulk actions** — select tasks with checkboxes, then bulk status change or bulk delete
+  (custom confirm dialog + toast, never `window.confirm`).
+- **CSV export** — one-click download of tasks or projects (Excel-safe UTF-8).
+- **Keyboard shortcuts** — `N` new task, `/` focus search, `?` shortcuts modal, `⌘K` command
+  palette; single-key shortcuts pause while typing.
+- **Dark / light theme** — persisted toggle; light theme keeps the lime accent on warm paper
+  surfaces, applied before first paint so there is no flash.
 - **Activity log** — every create/update/delete/status move recorded server-side with timestamps.
 - **Modern dark UI** — near-black monochrome surfaces with one lime accent, bento-grid
   dashboard with sparkline, collapsible sidebar, Cmd+K command palette, slide-over task
@@ -132,6 +145,8 @@ All responses are JSON: `{ "data": ... }` on success,
 | GET | `/api/tasks/[id]` | Get one task |
 | PATCH | `/api/tasks/[id]` | Partial update (incl. board status moves) |
 | DELETE | `/api/tasks/[id]` | Delete task |
+| GET | `/api/tasks/[id]/comments` | Comment thread for a task (oldest first) |
+| POST | `/api/tasks/[id]/comments` | Add a comment as the signed-in user (`201`) |
 | GET | `/api/stats` | Dashboard aggregates |
 | GET | `/api/activity?limit=50` | Newest-first activity log |
 | GET | `/api/users` | Team members (assignee picker) |
@@ -233,6 +248,8 @@ Suites cover the core logic an employer cares about:
   unknown-email 401s, middleware 401-JSON for API and redirect for pages.
 - `tests/repository.test.ts` — repository selection (PostgreSQL when `DATABASE_URL` is set,
   in-memory otherwise) and in-memory CRUD with its activity trail.
+- `tests/comments-and-charts.test.ts` — comment thread seed/create/activity/cascade, weekly
+  completion and team workload aggregation, CSV escaping, calendar month grid.
 
 ## Author
 
