@@ -1,5 +1,6 @@
 import type {
   Activity as DbActivity,
+  Comment as DbComment,
   Prisma,
   PrismaClient,
   Project as DbProject,
@@ -17,7 +18,7 @@ import {
 import type { CreateProjectInput, CreateTaskInput, UpdateProjectInput, UpdateTaskInput } from "./schemas";
 import { ACTOR_ID, seedUsers } from "./seed-data";
 import type { Repository } from "./store";
-import type { ActivityAction, ActivityEntry, AuthUser, Project, Task, User } from "./types";
+import type { ActivityAction, ActivityEntry, AuthUser, Project, Task, TaskComment, User } from "./types";
 
 /**
  * PostgreSQL repository (Prisma) — used in production (Neon) whenever
@@ -86,6 +87,16 @@ function toActivity(row: DbActivity): ActivityEntry {
     actorId: row.actorId,
     projectId: row.projectId,
     taskId: row.taskId,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+function toComment(row: DbComment): TaskComment {
+  return {
+    id: row.id,
+    taskId: row.taskId,
+    authorId: row.authorId,
+    body: row.body,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -286,6 +297,39 @@ export class PrismaRepository implements Repository {
       await this.log(tx, "task.deleted", `Shohrab deleted “${existing.title}”`, existing.projectId, null);
     });
     return true;
+  }
+
+  async listComments(taskId: string): Promise<TaskComment[]> {
+    const db = await getClient();
+    const rows = await db.comment.findMany({
+      where: { taskId },
+      orderBy: { createdAt: "asc" },
+    });
+    return rows.map(toComment);
+  }
+
+  async createComment(
+    taskId: string,
+    authorId: string,
+    body: string,
+  ): Promise<TaskComment | undefined> {
+    const db = await getClient();
+    const task = await db.task.findUnique({ where: { id: taskId } });
+    if (!task) return undefined;
+    await this.ensureActor(db);
+    const author = await db.user.findUnique({ where: { id: authorId } });
+    const comment = await db.$transaction(async (tx) => {
+      const row = await tx.comment.create({ data: { taskId, authorId, body } });
+      await this.log(
+        tx,
+        "task.commented",
+        `${author?.name.split(" ")[0] ?? "Someone"} commented on “${task.title}”`,
+        task.projectId,
+        task.id,
+      );
+      return row;
+    });
+    return toComment(comment);
   }
 
   async listActivity(limit = 50): Promise<ActivityEntry[]> {

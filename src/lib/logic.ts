@@ -6,6 +6,7 @@ import type {
   TaskFilter,
   TaskPriority,
   TaskStatus,
+  User,
 } from "./types";
 import { TASK_PRIORITIES, TASK_STATUSES } from "./types";
 
@@ -85,6 +86,7 @@ export function computeStats(
   tasks: Task[],
   recentActivity: DashboardStats["recentActivity"],
   today: Date = new Date(),
+  users: User[] = [],
 ): DashboardStats {
   const todayIso = today.toISOString().slice(0, 10);
   const weekAhead = new Date(today);
@@ -126,6 +128,8 @@ export function computeStats(
     dueThisWeek,
     completionRate: tasks.length === 0 ? 0 : Math.round((done / tasks.length) * 100),
     recentActivity,
+    weeklyCompletion: weeklyCompletion(tasks, today),
+    teamWorkload: teamWorkload(tasks, users),
     projectProgress: projects.map((project) => {
       const stats = projectProgress(tasks.filter((task) => task.projectId === project.id));
       return { id: project.id, name: project.name, color: project.color, ...stats };
@@ -146,3 +150,95 @@ export const PRIORITY_LABELS: Record<TaskPriority, string> = {
   high: "High",
   urgent: "Urgent",
 };
+
+
+/**
+ * Tasks completed on each of the last 7 days (oldest first), for the
+ * dashboard bar chart. A task counts on the day it was last updated
+ * while in Done — the closest honest signal without a status history.
+ */
+export function weeklyCompletion(
+  tasks: Task[],
+  today: Date = new Date(),
+): DashboardStats["weeklyCompletion"] {
+  const days: DashboardStats["weeklyCompletion"] = [];
+  for (let offset = 6; offset >= 0; offset -= 1) {
+    const date = new Date(today);
+    date.setDate(date.getDate() - offset);
+    const iso = date.toISOString().slice(0, 10);
+    days.push({
+      date: iso,
+      label: date.toLocaleDateString("en-GB", { weekday: "short" }),
+      completed: tasks.filter(
+        (task) => task.status === "done" && task.updatedAt.slice(0, 10) === iso,
+      ).length,
+    });
+  }
+  return days;
+}
+
+/** Open vs done tasks per member (busiest first), for workload bars. */
+export function teamWorkload(
+  tasks: Task[],
+  users: User[],
+): DashboardStats["teamWorkload"] {
+  return users
+    .map((user) => {
+      const own = tasks.filter((task) => task.assigneeId === user.id);
+      const done = own.filter((task) => task.status === "done").length;
+      return {
+        id: user.id,
+        name: user.name,
+        color: user.avatarColor,
+        open: own.length - done,
+        done,
+      };
+    })
+    .filter((row) => row.open + row.done > 0)
+    .sort((a, b) => b.open + b.done - (a.open + a.done));
+}
+
+/* ------------------------------------------------------------------ CSV */
+
+/** Escape one CSV cell (quotes doubled, wrapped when needed). */
+export function csvCell(value: string | number | null | undefined): string {
+  const text = value === null || value === undefined ? "" : String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+export function toCsv(headers: string[], rows: Array<Array<string | number | null>>): string {
+  return [headers, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
+}
+
+/* -------------------------------------------------------------- Calendar */
+
+export interface CalendarDay {
+  /** ISO date (yyyy-mm-dd). */
+  date: string;
+  dayOfMonth: number;
+  inMonth: boolean;
+  isToday: boolean;
+}
+
+/**
+ * Six-week month grid (Monday first) for the calendar page. Always 42
+ * cells so the layout never jumps between months.
+ */
+export function monthGrid(year: number, monthIndex: number, todayIso: string): CalendarDay[] {
+  const first = new Date(Date.UTC(year, monthIndex, 1));
+  // JS weeks start Sunday; shift so Monday is column 0.
+  const lead = (first.getUTCDay() + 6) % 7;
+  const start = new Date(first);
+  start.setUTCDate(start.getUTCDate() - lead);
+  return Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(start);
+    date.setUTCDate(start.getUTCDate() + index);
+    const iso = date.toISOString().slice(0, 10);
+    return {
+      date: iso,
+      dayOfMonth: date.getUTCDate(),
+      inMonth: date.getUTCMonth() === monthIndex,
+      isToday: iso === todayIso,
+    };
+  });
+}

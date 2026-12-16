@@ -71,3 +71,15 @@ export function timeAgo(iso: string): string {
   return days === 1 ? "1 day ago" : `${days} days ago`;
 }
 
+
+/** Download text content as a file (CSV export). Client-side only. */
+export function downloadTextFile(filename: string, content: string, mime = "text/csv"): void {
+  // BOM so Excel opens UTF-8 (names, curly quotes) correctly.
+  const blob = new Blob(["\uFEFF" + content], { type: `${mime};charset=utf-8` });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}

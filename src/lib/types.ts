@@ -61,7 +61,8 @@ export type ActivityAction =
   | "task.created"
   | "task.updated"
   | "task.deleted"
-  | "task.status_changed";
+  | "task.status_changed"
+  | "task.commented";
 
 export interface ActivityEntry {
   id: string;
@@ -71,6 +72,21 @@ export interface ActivityEntry {
   projectId: string | null;
   taskId: string | null;
   createdAt: string;
+}
+
+/** A comment on a task, shown as a thread in the task panel. */
+export interface TaskComment {
+  id: string;
+  taskId: string;
+  authorId: string;
+  body: string;
+  createdAt: string;
+}
+
+/** Comment enriched with the author's display fields (returned by the API). */
+export interface CommentView extends TaskComment {
+  authorName: string;
+  authorColor: string;
 }
 
 /** Project enriched with computed task counters (returned by the API). */
@@ -97,6 +113,16 @@ export interface DashboardStats {
   dueThisWeek: number;
   completionRate: number; // 0–100
   recentActivity: ActivityEntry[];
+  /** Tasks completed per day over the last 7 days (oldest first). */
+  weeklyCompletion: Array<{ date: string; label: string; completed: number }>;
+  /** Open vs done tasks per team member, busiest first. */
+  teamWorkload: Array<{
+    id: string;
+    name: string;
+    color: string;
+    open: number;
+    done: number;
+  }>;
   projectProgress: Array<{
     id: string;
     name: string;

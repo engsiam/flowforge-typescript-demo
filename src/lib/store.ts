@@ -1,7 +1,7 @@
 import { PrismaRepository } from "./prisma-repo";
 import type { CreateProjectInput, CreateTaskInput, UpdateProjectInput, UpdateTaskInput } from "./schemas";
-import { ACTOR_ID, seedActivityEntries, seedAuthUsers, seedProjects, seedTasks } from "./seed-data";
-import type { ActivityAction, ActivityEntry, AuthUser, Project, Task, User } from "./types";
+import { ACTOR_ID, seedActivityEntries, seedAuthUsers, seedComments, seedProjects, seedTasks } from "./seed-data";
+import type { ActivityAction, ActivityEntry, AuthUser, Project, Task, TaskComment, User } from "./types";
 
 /**
  * Repository layer.
@@ -30,6 +30,10 @@ export interface Repository {
   createTask(input: CreateTaskInput): Promise<Task>;
   updateTask(id: string, input: UpdateTaskInput): Promise<Task | undefined>;
   deleteTask(id: string): Promise<boolean>;
+  /** Comments on one task, oldest first (thread order). */
+  listComments(taskId: string): Promise<TaskComment[]>;
+  /** Add a comment; undefined when the task does not exist. */
+  createComment(taskId: string, authorId: string, body: string): Promise<TaskComment | undefined>;
   listActivity(limit?: number): Promise<ActivityEntry[]>;
 }
 
@@ -53,6 +57,7 @@ export class InMemoryRepository implements Repository {
   private projects: Project[] = seedProjects();
   private tasks: Task[] = seedTasks();
   private activity: ActivityEntry[] = seedActivityEntries();
+  private comments: TaskComment[] = seedComments();
 
   private log(action: ActivityAction, message: string, projectId: string | null, taskId: string | null): void {
     this.activity.unshift({
@@ -112,8 +117,12 @@ export class InMemoryRepository implements Repository {
   async deleteProject(id: string): Promise<boolean> {
     const project = await this.getProject(id);
     if (!project) return false;
+    const removedTaskIds = new Set(
+      this.tasks.filter((task) => task.projectId === id).map((task) => task.id),
+    );
     this.projects = this.projects.filter((item) => item.id !== id);
     this.tasks = this.tasks.filter((task) => task.projectId !== id);
+    this.comments = this.comments.filter((comment) => !removedTaskIds.has(comment.taskId));
     this.log("project.deleted", `Shohrab deleted project “${project.name}”`, null, null);
     return true;
   }
@@ -152,8 +161,40 @@ export class InMemoryRepository implements Repository {
     const task = await this.getTask(id);
     if (!task) return false;
     this.tasks = this.tasks.filter((item) => item.id !== id);
+    this.comments = this.comments.filter((comment) => comment.taskId !== id);
     this.log("task.deleted", `Shohrab deleted “${task.title}”`, task.projectId, null);
     return true;
+  }
+
+  async listComments(taskId: string): Promise<TaskComment[]> {
+    return this.comments
+      .filter((comment) => comment.taskId === taskId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async createComment(
+    taskId: string,
+    authorId: string,
+    body: string,
+  ): Promise<TaskComment | undefined> {
+    const task = await this.getTask(taskId);
+    if (!task) return undefined;
+    const comment: TaskComment = {
+      id: nextId("comment"),
+      taskId,
+      authorId,
+      body,
+      createdAt: new Date().toISOString(),
+    };
+    this.comments.push(comment);
+    const author = this.users.find((user) => user.id === authorId);
+    this.log(
+      "task.commented",
+      `${author?.name.split(" ")[0] ?? "Someone"} commented on “${task.title}”`,
+      task.projectId,
+      task.id,
+    );
+    return comment;
   }
 
   async listActivity(limit = 50): Promise<ActivityEntry[]> {
