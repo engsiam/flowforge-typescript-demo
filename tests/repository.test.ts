@@ -13,9 +13,9 @@ describe("selectRepositoryKind", () => {
 });
 
 describe("InMemoryRepository", () => {
-  it("seeds 4 users, 4 projects, 16 tasks", async () => {
+  it("seeds 5 users (incl. demo login), 4 projects, 16 tasks", async () => {
     const repo = new InMemoryRepository();
-    expect(await repo.listUsers()).toHaveLength(4);
+    expect(await repo.listUsers()).toHaveLength(5);
     expect(await repo.listProjects()).toHaveLength(4);
     expect(await repo.listTasks()).toHaveLength(16);
   });
