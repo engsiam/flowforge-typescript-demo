@@ -1,12 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api } from "@/lib/client";
 import type { CreateProjectInput } from "@/lib/schemas";
-import type { ProjectStatus, ProjectWithStats } from "@/lib/types";
+import type { ProjectStatus, ProjectWithStats, TaskView, User } from "@/lib/types";
 import { PROJECT_STATUSES } from "@/lib/types";
-import { EmptyState, LoadingGrid, Modal, ProgressBar, useToast } from "@/components/ui";
+import {
+  AvatarStack,
+  EmptyState,
+  LoadingGrid,
+  Modal,
+  PageHeader,
+  ProgressBar,
+  useToast,
+} from "@/components/ui";
+import { IconArrowRight, IconPlus, IconSearch } from "@/components/icons";
 
 const STATUS_LABEL: Record<ProjectStatus, string> = {
   active: "Active",
@@ -14,17 +24,21 @@ const STATUS_LABEL: Record<ProjectStatus, string> = {
   completed: "Completed",
 };
 
-const STATUS_STYLE: Record<ProjectStatus, string> = {
-  active: "bg-emerald-400/15 text-emerald-300",
-  on_hold: "bg-amber-400/15 text-amber-300",
-  completed: "bg-sky-400/15 text-sky-300",
+const STATUS_DOT: Record<ProjectStatus, string> = {
+  active: "#B4F224",
+  on_hold: "#FDB022",
+  completed: "#62666D",
 };
 
-const COLOR_CHOICES = ["#14b8a6", "#8b5cf6", "#f59e0b", "#38bdf8", "#ec4899", "#34d399", "#f97316"];
+const COLOR_CHOICES = ["#B4F224", "#4CC2FF", "#A78BFA", "#F97066", "#FDB022", "#34D399", "#8A8F98"];
 
-export default function ProjectsPage() {
+function ProjectsContent() {
   const toast = useToast();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const [projects, setProjects] = useState<ProjectWithStats[] | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
+  const [tasks, setTasks] = useState<TaskView[]>([]);
   const [editing, setEditing] = useState<ProjectWithStats | "new" | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [search, setSearch] = useState("");
@@ -40,7 +54,22 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     void load();
+    // Team avatars per project: owner plus everyone with a task in it.
+    Promise.all([api.get<User[]>("/api/users"), api.get<TaskView[]>("/api/tasks")])
+      .then(([userList, taskList]) => {
+        setUsers(userList);
+        setTasks(taskList);
+      })
+      .catch(() => {});
   }, [load]);
+
+  // Command palette deep link: /projects?new=1 opens the create dialog.
+  useEffect(() => {
+    if (searchParams.get("new") === "1") {
+      setEditing("new");
+      router.replace("/projects", { scroll: false });
+    }
+  }, [router, searchParams]);
 
   async function handleSave(input: CreateProjectInput) {
     setSubmitting(true);
@@ -78,28 +107,26 @@ export default function ProjectsPage() {
 
   return (
     <div className="fade-up">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent-300">Workspace</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Projects</h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Full CRUD against <code className="rounded bg-white/10 px-1.5 py-0.5 text-xs text-accent-300">/api/projects</code> with
-            zod validation on the server.
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="Workspace"
+        title="Projects"
+        description="Everything the team is working on, and how far each piece has come."
+      >
         <button type="button" className="btn-primary" onClick={() => setEditing("new")}>
-          + New project
+          <IconPlus className="h-4 w-4" />
+          New project
         </button>
-      </div>
+      </PageHeader>
 
-      <div className="mt-6 max-w-md">
+      <div className="relative mt-6 max-w-sm">
         <label className="sr-only" htmlFor="project-search">
           Search projects
         </label>
+        <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
         <input
           id="project-search"
-          className="input"
-          placeholder="Search projects…"
+          className="input pl-9"
+          placeholder="Search projects"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
@@ -107,7 +134,7 @@ export default function ProjectsPage() {
 
       <div className="mt-5">
         {projects === null ? (
-          <LoadingGrid cards={3} />
+          <LoadingGrid cards={4} />
         ) : visible.length === 0 ? (
           <EmptyState
             title={search ? "No projects match your search" : "No projects yet"}
@@ -118,65 +145,102 @@ export default function ProjectsPage() {
             }
             action={
               <button type="button" className="btn-primary" onClick={() => setEditing("new")}>
-                + New project
+                <IconPlus className="h-4 w-4" />
+                New project
               </button>
             }
           />
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {visible.map((project) => (
-              <article key={project.id} className="card group p-6 transition hover:border-accent-400/30">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-base font-extrabold text-white"
-                      style={{ background: `linear-gradient(135deg, ${project.color}, #8b5cf6)` }}
-                      aria-hidden
-                    >
-                      {project.name.slice(0, 1).toUpperCase()}
-                    </span>
-                    <div className="min-w-0">
-                      <h2 className="truncate text-base font-bold">{project.name}</h2>
-                      <span className={`badge mt-1 ${STATUS_STYLE[project.status]}`}>
-                        {STATUS_LABEL[project.status]}
-                      </span>
+          <div className="overflow-hidden rounded-lg border border-line bg-panel shadow-panel">
+            <ul className="divide-y divide-line">
+              {visible.map((project) => (
+                <li key={project.id} className="px-5 py-5 transition-colors hover:bg-raise sm:px-6">
+                  <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+                    <div className="min-w-0 max-w-xl">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                        <span
+                          aria-hidden
+                          className="h-2 w-2 shrink-0 rounded-[3px]"
+                          style={{ backgroundColor: project.color }}
+                        />
+                        <h2 className="text-[15px] font-semibold leading-snug tracking-[-0.02em]">
+                          {project.name}
+                        </h2>
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raise px-2.5 py-1 text-xs text-ink-muted">
+                          <span
+                            aria-hidden
+                            className="h-[7px] w-[7px] rounded-full"
+                            style={{ backgroundColor: STATUS_DOT[project.status] }}
+                          />
+                          {STATUS_LABEL[project.status]}
+                        </span>
+                      </div>
+                      <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
+                        {project.description || "No description yet."}
+                      </p>
+                    </div>
+                    <div className="w-full shrink-0 sm:w-52">
+                      <div className="flex items-baseline justify-between text-[13px] text-ink-muted">
+                        <span>
+                          {project.doneCount} of {project.taskCount} tasks done
+                        </span>
+                        <span className="text-base font-semibold tabular-nums text-ink">
+                          {project.progress}%
+                        </span>
+                      </div>
+                      <div className="mt-2">
+                        <ProgressBar value={project.progress} />
+                      </div>
                     </div>
                   </div>
-                  <span className="shrink-0 text-2xl font-extrabold tracking-tight">{project.progress}%</span>
-                </div>
-
-                <p className="mt-4 line-clamp-2 min-h-10 text-sm leading-relaxed text-slate-400">
-                  {project.description || "No description yet."}
-                </p>
-
-                <div className="mt-4">
-                  <ProgressBar value={project.progress} color={project.color} />
-                  <p className="mt-2 text-[13px] text-slate-400">
-                    {project.doneCount} of {project.taskCount} tasks done
-                  </p>
-                </div>
-
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <Link href={`/tasks?projectId=${project.id}`} className="btn-ghost px-3.5 py-2 text-[13px]">
-                    View tasks
-                  </Link>
-                  <button
-                    type="button"
-                    className="btn-ghost px-3.5 py-2 text-[13px]"
-                    onClick={() => setEditing(project)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-danger px-3.5 py-2 text-[13px]"
-                    onClick={() => void handleDelete(project)}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </article>
-            ))}
+                  <div className="mt-4 flex flex-wrap items-center gap-2">
+                    {(() => {
+                      const memberIds = new Set<string>([project.ownerId]);
+                      for (const task of tasks) {
+                        if (task.projectId === project.id && task.assigneeId) {
+                          memberIds.add(task.assigneeId);
+                        }
+                      }
+                      const members = users.filter((user) => memberIds.has(user.id));
+                      return members.length > 0 ? (
+                        <span className="mr-2">
+                          <AvatarStack
+                            people={members.map((user) => ({
+                              name: user.name,
+                              color: user.avatarColor,
+                            }))}
+                            size={24}
+                          />
+                        </span>
+                      ) : null;
+                    })()}
+                    <Link
+                      href={`/tasks?projectId=${project.id}`}
+                      className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline"
+                    >
+                      View tasks
+                      <IconArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                    <span aria-hidden className="text-line">|</span>
+                    <button
+                      type="button"
+                      className="text-[13px] font-medium text-ink-soft hover:text-ink hover:underline"
+                      onClick={() => setEditing(project)}
+                    >
+                      Edit
+                    </button>
+                    <span aria-hidden className="text-line">|</span>
+                    <button
+                      type="button"
+                      className="text-[13px] font-medium text-danger hover:underline"
+                      onClick={() => void handleDelete(project)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>
@@ -266,7 +330,7 @@ function ProjectForm({
           </select>
         </div>
         <div>
-          <span className="label">Accent color</span>
+          <span className="label">Colour</span>
           <div className="flex flex-wrap gap-2 pt-1">
             {COLOR_CHOICES.map((choice) => (
               <button
@@ -275,8 +339,8 @@ function ProjectForm({
                 aria-label={`Use color ${choice}`}
                 aria-pressed={color === choice}
                 onClick={() => setColor(choice)}
-                className={`h-8 w-8 rounded-full transition ${
-                  color === choice ? "ring-2 ring-white ring-offset-2 ring-offset-ink-850" : "hover:scale-110"
+                className={`h-8 w-8 rounded-full border border-white/10 transition duration-150 ${
+                  color === choice ? "ring-2 ring-accent ring-offset-2 ring-offset-panel" : "hover:ring-1 hover:ring-line hover:ring-offset-2 hover:ring-offset-panel"
                 }`}
                 style={{ backgroundColor: choice }}
               />
@@ -293,5 +357,15 @@ function ProjectForm({
         </button>
       </div>
     </form>
+  );
+}
+
+export default function ProjectsPage() {
+  return (
+    <Suspense
+      fallback={<div className="card animate-pulse p-8 text-[13px] text-ink-muted">Loading projects…</div>}
+    >
+      <ProjectsContent />
+    </Suspense>
   );
 }
