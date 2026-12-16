@@ -166,11 +166,11 @@ export default function CalendarPage() {
         </div>
       </PageHeader>
 
-      <h2 className="mt-6 text-lg font-semibold tracking-[-0.02em] text-ink">{monthLabel}</h2>
+      <h2 className="mt-2 text-[15px] font-semibold tracking-[-0.02em] text-ink">{monthLabel}</h2>
 
       {tasks === null ? (
         <div
-          className="mt-4 grid animate-pulse grid-cols-7 gap-px overflow-hidden rounded-lg border border-line bg-line"
+          className="card mt-3 grid animate-pulse grid-cols-7 gap-px overflow-hidden"
           aria-label="Loading calendar"
         >
           {Array.from({ length: 42 }).map((_, index) => (
@@ -180,13 +180,13 @@ export default function CalendarPage() {
           ))}
         </div>
       ) : (
-        <div className="mt-4 overflow-x-auto rounded-lg border border-line bg-panel shadow-panel">
+        <div className="card mt-3 overflow-x-auto">
           <div className="min-w-[720px]">
             <div className="grid grid-cols-7 border-b border-line">
               {WEEKDAYS.map((day) => (
                 <p
                   key={day}
-                  className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-faint"
+                  className="px-3 py-2 text-[11px] font-medium text-ink-faint"
                 >
                   {day}
                 </p>
@@ -198,11 +198,11 @@ export default function CalendarPage() {
                 return (
                   <div
                     key={day.date}
-                    className={`min-h-28 border-line p-2 ${
+                    className={`min-h-[104px] border-line p-1.5 transition duration-150 hover:bg-raise/40 ${
                       index % 7 !== 6 ? "border-r" : ""
                     } ${index < 35 ? "border-b" : ""} ${
                       day.inMonth ? "" : "bg-raise/40"
-                    } ${day.isToday ? "bg-accent-dim" : ""}`}
+                    }`}
                   >
                     <p
                       className={`flex h-6 w-6 items-center justify-center rounded-full text-xs tabular-nums ${
@@ -224,7 +224,7 @@ export default function CalendarPage() {
                               type="button"
                               onClick={() => setSelected(task)}
                               title={`${task.title} · ${task.projectName} · ${STATUS_LABELS[task.status]}`}
-                              className={`flex w-full items-center gap-1.5 rounded border border-line bg-raise px-1.5 py-1 text-left text-[11px] leading-tight transition-colors duration-150 hover:border-[var(--c-hover-border)] hover:text-ink ${
+                              className={`flex w-full items-center gap-1.5 rounded-md border border-line bg-panel px-1.5 py-1 text-left text-[11px] leading-tight shadow-panel transition duration-150 hover:border-[var(--c-hover-border)] hover:text-ink ${
                                 task.status === "done"
                                   ? "text-ink-faint line-through"
                                   : overdue
