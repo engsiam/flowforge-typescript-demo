@@ -43,12 +43,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={push}>
       {children}
-      <div className="pointer-events-none fixed bottom-5 right-5 z-[90] flex w-[min(92vw,360px)] flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-5 left-5 z-[90] flex w-[min(92vw,360px)] flex-col gap-2">
         {toasts.map((toast) => (
           <div
             key={toast.id}
             role="status"
-            className="toast-in pointer-events-auto flex items-start gap-2.5 rounded-lg border border-line bg-raise px-4 py-3 text-[13px] text-ink shadow-modal"
+            className="toast-in pointer-events-auto flex items-center gap-2.5 rounded-lg border border-line bg-raise px-3.5 py-2.5 text-[13px] font-medium text-ink shadow-modal"
           >
             <span
               aria-hidden
@@ -87,7 +87,7 @@ export const PRIORITY_DOT: Record<TaskPriority, string> = {
 
 export function StatusBadge({ status }: { status: TaskStatus }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raise px-2.5 py-1 text-xs font-medium text-ink-soft">
+    <span className="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full border border-line bg-panel px-2 text-[11px] font-medium text-ink-soft">
       <span
         aria-hidden
         className="h-[7px] w-[7px] rounded-full"
@@ -101,7 +101,7 @@ export function StatusBadge({ status }: { status: TaskStatus }) {
 export function PriorityBadge({ priority }: { priority: TaskPriority }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border border-line bg-raise px-2.5 py-1 text-xs ${
+      className={`inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full border border-line bg-panel px-2 text-[11px] ${
         priority === "urgent" ? "font-medium text-danger" : "text-ink-muted"
       }`}
     >
@@ -121,7 +121,8 @@ export function ProgressBar({ value }: { value: number; color?: string }) {
   const clamped = Math.min(100, Math.max(0, value));
   return (
     <div
-      className="h-[5px] w-full overflow-hidden rounded-full bg-raise"
+      className="h-1 w-full overflow-hidden rounded-full"
+      style={{ backgroundColor: "rgb(var(--c-line) / 0.09)" }}
       role="progressbar"
       aria-valuenow={clamped}
       aria-valuemin={0}
@@ -156,7 +157,7 @@ export function Avatar({
   return (
     <span
       title={name}
-      className="inline-flex shrink-0 items-center justify-center rounded-full border border-line bg-raise font-semibold text-ink-soft"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-raise font-semibold text-ink-soft ring-1 ring-inset ring-line"
       style={{
         width: size,
         height: size,
@@ -202,13 +203,17 @@ export function PageHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
-      <div>
-        <p className="eyebrow">{eyebrow}</p>
-        <h1 className="page-title mt-2">{title}</h1>
-        <p className="mt-2 max-w-lg text-[13px] leading-relaxed text-ink-muted">{description}</p>
+    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 pb-5">
+      <div className="min-w-0">
+        <p className="eyebrow flex items-center gap-1.5">
+          <span>FlowForge</span>
+          <span aria-hidden className="text-ink-faint/60">/</span>
+          <span className="text-ink-muted">{eyebrow}</span>
+        </p>
+        <h1 className="page-title mt-1.5">{title}</h1>
+        <p className="mt-1 max-w-xl text-[13px] leading-relaxed text-ink-muted">{description}</p>
       </div>
-      {children}
+      {children && <div className="flex shrink-0 items-center gap-2 pt-1">{children}</div>}
     </div>
   );
 }
@@ -241,16 +246,16 @@ export function Modal({
       onClick={onClose}
     >
       <div
-        className="fade-up max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-xl border border-line bg-panel p-6 shadow-modal sm:rounded-xl"
+        className="fade-up max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-line bg-panel p-5 shadow-modal sm:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="mb-5 flex items-center justify-between border-b border-line pb-4">
-          <h2 className="text-base font-semibold tracking-[-0.02em]">{title}</h2>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold tracking-[-0.02em]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 hover:bg-raise hover:text-ink"
+            className="icon-btn"
           >
             <IconX className="h-[18px] w-[18px]" />
           </button>
@@ -336,20 +341,20 @@ export function ConfirmDialog({
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
-        className="fade-up w-full max-w-md rounded-t-xl border border-line bg-panel p-6 shadow-modal sm:rounded-xl"
+        className="fade-up w-full max-w-md rounded-t-2xl border border-line bg-panel p-5 shadow-modal sm:rounded-2xl"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start gap-4">
           <span
             aria-hidden
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-danger/30 bg-danger/10 text-danger"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-danger/25 bg-danger/10 text-danger"
           >
-            <IconTrash className="h-5 w-5" />
+            <IconTrash className="h-[18px] w-[18px]" />
           </span>
           <div className="min-w-0">
             <h2
               id="confirm-dialog-title"
-              className="text-base font-semibold tracking-[-0.02em] text-ink"
+              className="text-[15px] font-semibold tracking-[-0.02em] text-ink"
             >
               {title}
             </h2>
@@ -361,7 +366,7 @@ export function ConfirmDialog({
             </p>
           </div>
         </div>
-        <div className="mt-6 flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:justify-end">
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button
             ref={cancelRef}
             type="button"
@@ -376,7 +381,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy}
-            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-danger px-3.5 py-2 text-[13px] font-semibold text-black transition-colors duration-150 hover:bg-[#FA8A80] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-danger px-3 text-[13px] font-medium text-black transition duration-150 hover:bg-[#FA8A80] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {busy ? (
               <>
@@ -408,8 +413,8 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center rounded-lg border border-dashed border-line bg-panel/60 px-6 py-14 text-center">
-      <h3 className="text-[15px] font-semibold tracking-[-0.02em]">{title}</h3>
+    <div className="flex flex-col items-center rounded-xl border border-dashed border-line px-6 py-16 text-center">
+      <h3 className="text-sm font-semibold tracking-[-0.02em]">{title}</h3>
       <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-ink-muted">{message}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
@@ -419,7 +424,7 @@ export function EmptyState({
 export function LoadingGrid({ cards = 4 }: { cards?: number }) {
   return (
     <div
-      className="grid animate-pulse grid-cols-2 divide-x divide-line rounded-lg border border-line bg-panel lg:grid-cols-4"
+      className="card grid animate-pulse grid-cols-2 lg:grid-cols-4"
       aria-label="Loading"
     >
       {Array.from({ length: cards }).map((_, index) => (

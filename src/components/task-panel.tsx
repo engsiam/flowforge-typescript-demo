@@ -36,9 +36,9 @@ export function TaskPanel({ task, users, onClose, onStatusChange, onEdit, onDele
   return (
     <div className="fixed inset-0 z-[75]" role="dialog" aria-modal="true" aria-label={`Task: ${task.title}`}>
       <div className="backdrop-in absolute inset-0 bg-black/70" onClick={onClose} />
-      <aside className="panel-in absolute inset-y-0 right-0 flex w-[min(92vw,420px)] flex-col border-l border-line bg-panel shadow-modal">
-        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <p className="flex min-w-0 items-center gap-2 text-xs font-medium uppercase tracking-[0.08em] text-ink-muted">
+      <aside className="panel-in absolute inset-y-0 right-0 flex w-[min(92vw,400px)] flex-col border-l border-line bg-panel shadow-modal">
+        <div className="flex h-12 items-center justify-between border-b border-line px-4">
+          <p className="flex min-w-0 items-center gap-2 text-xs font-medium text-ink-muted">
             <span
               aria-hidden
               className="h-[7px] w-[7px] shrink-0 rounded-full"
@@ -50,22 +50,22 @@ export function TaskPanel({ task, users, onClose, onStatusChange, onEdit, onDele
             type="button"
             onClick={onClose}
             aria-label="Close task panel"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 hover:bg-raise hover:text-ink"
+            className="icon-btn"
           >
             <IconX className="h-[18px] w-[18px]" />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
-          <h2 className="text-xl font-semibold leading-snug tracking-[-0.02em] text-ink">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+          <h2 className="text-lg font-semibold leading-snug tracking-[-0.03em] text-ink">
             {task.title}
           </h2>
-          <div className="mt-3.5 flex flex-wrap gap-2">
+          <div className="mt-3 flex flex-wrap gap-1.5">
             <StatusBadge status={task.status} />
             <PriorityBadge priority={task.priority} />
           </div>
 
-          <dl className="mt-6 space-y-3.5 border-y border-line py-5 text-[13px]">
+          <dl className="mt-5 space-y-3 border-y border-line py-4 text-[13px]">
             <div className="flex items-center justify-between gap-4">
               <dt className="text-ink-faint">Assignee</dt>
               <dd className="flex items-center gap-2 text-ink-soft">
@@ -130,10 +130,10 @@ export function TaskPanel({ task, users, onClose, onStatusChange, onEdit, onDele
                     type="button"
                     disabled={current}
                     onClick={() => onStatusChange(task, status)}
-                    className={`flex items-center gap-2 rounded-md border px-3 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                    className={`flex h-8 items-center gap-2 rounded-md border px-2.5 text-[13px] font-medium transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                       current
                         ? "cursor-default border-accent/40 bg-accent-dim text-ink"
-                        : "border-line bg-raise text-ink-soft hover:bg-raise hover:text-ink"
+                        : "border-line text-ink-soft hover:bg-raise hover:text-ink"
                     }`}
                   >
                     <span
@@ -150,7 +150,7 @@ export function TaskPanel({ task, users, onClose, onStatusChange, onEdit, onDele
           </div>
         </div>
 
-        <div className="flex gap-2 border-t border-line px-5 py-4">
+        <div className="flex gap-2 border-t border-line px-4 py-3">
           <button type="button" className="btn-primary flex-1" onClick={() => onEdit(task)}>
             <IconPencil className="h-4 w-4" />
             Edit task

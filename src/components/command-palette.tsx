@@ -150,7 +150,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       onClick={onClose}
     >
       <div
-        className="palette-in w-full max-w-xl overflow-hidden rounded-xl border border-line bg-raise shadow-modal"
+        className="palette-in w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-panel shadow-modal"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center gap-3 border-b border-line px-4">
@@ -165,7 +165,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             onKeyDown={onKeyDown}
             placeholder="Search projects and tasks, or type an action…"
             aria-label="Search commands"
-            className="w-full bg-transparent py-3.5 text-sm text-ink outline-none placeholder:text-ink-faint"
+            className="w-full bg-transparent py-3 text-sm text-ink outline-none placeholder:text-ink-faint"
           />
           <span className="kbd shrink-0">esc</span>
         </div>
@@ -181,7 +181,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               if (groupItems.length === 0) return null;
               return (
                 <div key={group} className="mb-1 last:mb-0">
-                  <p className="px-3 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-faint">
+                  <p className="px-3 pb-1 pt-2.5 text-[11px] font-medium text-ink-faint">
                     {group}
                   </p>
                   {groupItems.map((item) => {
@@ -196,8 +196,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                         data-index={index}
                         onMouseEnter={() => setHighlighted(index)}
                         onClick={item.run}
-                        className={`flex w-full items-center gap-3 rounded-md px-3 py-2 text-left text-[13px] transition-colors duration-150 ${
-                          active ? "bg-panel text-ink" : "text-ink-soft"
+                        className={`flex h-9 w-full items-center gap-3 rounded-md px-3 text-left text-[13px] transition duration-150 ${
+                          active ? "bg-raise text-ink" : "text-ink-soft"
                         }`}
                       >
                         {Icon ? (

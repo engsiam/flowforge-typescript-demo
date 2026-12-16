@@ -46,7 +46,7 @@ function LogoMark() {
   return (
     <span
       aria-hidden
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-accent text-[15px] font-bold tracking-[-0.02em] text-black"
+      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[6px] bg-accent text-[13px] font-bold tracking-[-0.02em] text-black"
     >
       F
     </span>
@@ -78,7 +78,7 @@ function SearchButton({
       type="button"
       onClick={onOpen}
       aria-label="Open command palette"
-      className="flex w-full items-center gap-2.5 rounded-md border border-line bg-panel px-3 py-2 text-[13px] text-ink-faint transition-colors duration-150 hover:bg-raise hover:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      className="flex h-8 w-full items-center gap-2 rounded-md border border-line bg-panel px-2.5 text-[13px] text-ink-faint transition duration-150 hover:bg-raise hover:text-ink-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
     >
       <IconSearch className="h-4 w-4 shrink-0" />
       <span className="flex-1 text-left">Search…</span>
@@ -203,15 +203,15 @@ export function Shell({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen w-full">
         {/* Sidebar (desktop) */}
         <aside
-          className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-panel transition-[width] duration-200 lg:flex ${
-            collapsed ? "w-16 px-3 py-5" : "w-60 px-4 py-5"
+          className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-line bg-sidebar transition-[width] duration-200 lg:flex ${
+            collapsed ? "w-[60px] px-2.5 py-3" : "w-[232px] px-3 py-3"
           }`}
         >
-          <div className={`flex items-center ${collapsed ? "justify-center" : "gap-2.5 px-1"}`}>
+          <div className={`flex items-center rounded-md transition duration-150 hover:bg-raise ${collapsed ? "justify-center py-1" : "gap-2 px-2 py-1.5"}`}>
             <Link href="/" className="flex items-center gap-2.5" title="FlowForge home">
               <LogoMark />
               {!collapsed && (
-                <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">
+                <span className="text-[13px] font-semibold tracking-[-0.02em] text-ink">
                   FlowForge
                 </span>
               )}
@@ -222,18 +222,21 @@ export function Shell({ children }: { children: ReactNode }) {
                 onClick={toggleCollapsed}
                 title="Collapse sidebar"
                 aria-label="Collapse sidebar"
-                className="ml-auto flex h-7 w-7 items-center justify-center rounded-md text-ink-faint transition-colors duration-150 hover:bg-raise hover:text-ink"
+                className="icon-btn ml-auto"
               >
                 <IconChevronsLeft className="h-4 w-4" />
               </button>
             )}
           </div>
 
-          <div className={`mt-6 ${collapsed ? "flex justify-center" : ""}`}>
+          <div className={`mt-3 ${collapsed ? "flex justify-center" : ""}`}>
             <SearchButton collapsed={collapsed} onOpen={() => setPaletteOpen(true)} />
           </div>
 
-          <nav className="mt-6 flex flex-col gap-0.5" aria-label="Primary">
+          {!collapsed && (
+            <p className="mb-1 mt-5 px-2 text-[11px] font-medium text-ink-faint">Workspace</p>
+          )}
+          <nav className={`${collapsed ? "mt-5" : ""} flex flex-col gap-px`} aria-label="Primary">
             {NAV.map((item) => {
               const active = isActive(item.href);
               const Icon = item.icon;
@@ -243,21 +246,15 @@ export function Shell({ children }: { children: ReactNode }) {
                   href={item.href}
                   title={collapsed ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
-                  className={`relative flex items-center rounded-md py-2 text-[13px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
-                    collapsed ? "justify-center px-0" : "gap-2.5 px-2.5"
+                  className={`relative flex h-8 items-center rounded-md text-[13px] transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                    collapsed ? "justify-center px-0" : "gap-2.5 px-2"
                   } ${
                     active
                       ? "bg-raise font-medium text-ink"
-                      : "text-ink-muted hover:bg-raise hover:text-ink"
+                      : "text-ink-muted hover:bg-raise/70 hover:text-ink"
                   }`}
                 >
-                  {active && (
-                    <span
-                      aria-hidden
-                      className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-accent"
-                    />
-                  )}
-                  <Icon className={`h-[17px] w-[17px] shrink-0 ${active ? "text-accent" : ""}`} />
+<Icon className={`h-4 w-4 shrink-0 ${active ? "text-ink" : "text-ink-faint"}`} />
                   {!collapsed && item.label}
                 </Link>
               );
@@ -265,20 +262,20 @@ export function Shell({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="mt-auto">
-            <div className={`mb-3 flex ${collapsed ? "justify-center" : "px-1"}`}>
+            <div className={`mb-1 flex ${collapsed ? "justify-center" : ""}`}>
               <button
                 type="button"
                 onClick={toggleTheme}
                 title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
                 aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-                className={`flex items-center gap-2.5 rounded-md py-2 text-[13px] text-ink-muted transition-colors duration-150 hover:bg-raise hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
-                  collapsed ? "h-9 w-9 justify-center px-0" : "w-full px-2.5"
+                className={`flex h-8 items-center gap-2.5 rounded-md text-[13px] text-ink-muted transition duration-150 hover:bg-raise hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                  collapsed ? "w-9 justify-center px-0" : "w-full px-2"
                 }`}
               >
                 {theme === "dark" ? (
-                  <IconSun className="h-[17px] w-[17px] shrink-0" />
+                  <IconSun className="h-4 w-4 shrink-0" />
                 ) : (
-                  <IconMoon className="h-[17px] w-[17px] shrink-0" />
+                  <IconMoon className="h-4 w-4 shrink-0" />
                 )}
                 {!collapsed && (theme === "dark" ? "Light theme" : "Dark theme")}
               </button>
@@ -295,7 +292,7 @@ export function Shell({ children }: { children: ReactNode }) {
               </button>
             )}
             <div
-              className={`border-t border-line pt-4 ${collapsed ? "flex justify-center" : "px-1"}`}
+              className={`mt-2 border-t border-line pt-3 ${collapsed ? "flex justify-center" : "px-2"}`}
             >
               {collapsed ? (
                 <button
@@ -310,7 +307,7 @@ export function Shell({ children }: { children: ReactNode }) {
               ) : (
                 <>
                   <div className="flex items-center gap-2.5">
-                    <Avatar name={currentUser?.name ?? "Md. Shohrab Hossain"} size={30} />
+                    <Avatar name={currentUser?.name ?? "Md. Shohrab Hossain"} size={26} />
                     <div className="min-w-0 flex-1 leading-tight">
                       <p className="truncate text-[13px] font-medium text-ink">
                         {currentUser?.name ?? "Md. Shohrab Hossain"}
@@ -329,7 +326,7 @@ export function Shell({ children }: { children: ReactNode }) {
                       <IconLogout className="h-4 w-4" />
                     </button>
                   </div>
-                  <p className="mt-3 flex flex-col gap-1 text-xs text-ink-faint">
+                  <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-faint">
                     <a
                       href="https://infinisoftech.com"
                       target="_blank"
@@ -355,7 +352,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Top bar (mobile / tablet) */}
-          <header className="sticky top-0 z-40 border-b border-line bg-canvas px-4 py-3 lg:hidden">
+          <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 px-4 py-2.5 backdrop-blur lg:hidden">
             <div className="flex items-center gap-2.5">
               <Link href="/" className="flex items-center gap-2.5" title="FlowForge home">
                 <LogoMark />
@@ -407,7 +404,7 @@ export function Shell({ children }: { children: ReactNode }) {
                         : "text-ink-muted hover:bg-raise hover:text-ink"
                     }`}
                   >
-                    <Icon className={`h-4 w-4 ${active ? "text-accent" : ""}`} />
+                    <Icon className={`h-4 w-4 ${active ? "text-ink" : "text-ink-faint"}`} />
                     {item.label}
                   </Link>
                 );
@@ -415,12 +412,12 @@ export function Shell({ children }: { children: ReactNode }) {
             </nav>
           </header>
 
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-7 sm:px-8 sm:py-9">
+          <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 sm:px-8 sm:py-8">
             {children}
           </main>
 
-          <footer className="border-t border-line px-4 py-5 text-[13px] text-ink-muted sm:px-8">
-            <div className="mx-auto flex w-full max-w-6xl flex-wrap items-baseline justify-between gap-2">
+          <footer className="border-t border-line px-4 py-4 text-xs text-ink-faint sm:px-8">
+            <div className="mx-auto flex w-full max-w-[1120px] flex-wrap items-baseline justify-between gap-2">
               <p>
                 FlowForge, built by{" "}
                 <span className="font-medium text-ink-soft">Md. Shohrab Hossain</span> ·{" "}
