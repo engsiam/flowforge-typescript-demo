@@ -1,0 +1,106 @@
+// FlowForge — PostgreSQL schema (Prisma)
+//
+// The live demo runs on the seeded in-memory repository in src/lib/store.ts
+// so it needs zero setup. This schema is the production data model; see the
+// README section "Enabling PostgreSQL" to switch over.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+enum ProjectStatus {
+  ACTIVE
+  ON_HOLD
+  COMPLETED
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  IN_REVIEW
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id          String     @id @default(cuid())
+  name        String
+  email       String     @unique
+  role        Role       @default(MEMBER)
+  avatarColor String     @default("#14b8a6")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  ownedProjects Project[] @relation("ProjectOwner")
+  assignedTasks Task[]    @relation("TaskAssignee")
+  activities    Activity[]
+}
+
+model Project {
+  id          String        @id @default(cuid())
+  name        String        @db.VarChar(80)
+  description String        @default("") @db.VarChar(500)
+  status      ProjectStatus @default(ACTIVE)
+  color       String        @default("#14b8a6") @db.VarChar(7)
+  ownerId     String
+  owner       User          @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  tasks       Task[]
+  activities  Activity[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([ownerId])
+  @@index([status])
+}
+
+model Task {
+  id          String       @id @default(cuid())
+  projectId   String
+  project     Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String       @db.VarChar(140)
+  description String       @default("") @db.VarChar(1000)
+  status      TaskStatus   @default(TODO)
+  priority    TaskPriority @default(MEDIUM)
+  assigneeId  String?
+  assignee    User?        @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  dueDate     DateTime?    @db.Date
+  activities  Activity[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([projectId])
+  @@index([status])
+  @@index([assigneeId])
+  @@index([dueDate])
+}
+
+model Activity {
+  id        String   @id @default(cuid())
+  action    String   @db.VarChar(40)
+  message   String   @db.VarChar(300)
+  actorId   String
+  actor     User     @relation(fields: [actorId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  taskId    String?
+  task      Task?    @relation(fields: [taskId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([projectId])
+}
