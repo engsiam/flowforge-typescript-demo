@@ -1,9 +1,9 @@
 import { PrismaClient } from "@prisma/client";
 import {
   seedActivityEntries,
+  seedAuthUsers,
   seedProjects,
   seedTasks,
-  seedUsers,
 } from "../src/lib/seed-data";
 import {
   PROJECT_STATUS_TO_DB,
@@ -13,7 +13,7 @@ import {
 
 /**
  * Idempotent seed: same demo data as the in-memory fallback
- * (4 users, 4 projects, 16 tasks, 5 activity entries).
+ * (5 users incl. demo login, 4 projects, 16 tasks, 5 activity entries).
  * Every row is upserted by its stable id with `update: {}`, so
  * re-running never duplicates rows and never overwrites edits
  * made in the live app.
@@ -26,16 +26,19 @@ const prisma = new PrismaClient();
 async function main(): Promise<void> {
   // Stagger user createdAt so listUsers ordering matches the seed order.
   const base = Date.now();
-  const users = seedUsers();
+  const users = seedAuthUsers();
   for (const [index, user] of users.entries()) {
     const createdAt = new Date(base - (users.length - index) * 60_000);
     await prisma.user.upsert({
       where: { id: user.id },
-      update: {},
+      // Keep the demo login working on databases seeded before auth
+      // existed: backfill its password hash, touch nothing else.
+      update: user.passwordHash ? { passwordHash: user.passwordHash } : {},
       create: {
         id: user.id,
         name: user.name,
         email: user.email,
+        passwordHash: user.passwordHash,
         role: user.role === "admin" ? "ADMIN" : "MEMBER",
         avatarColor: user.avatarColor,
         createdAt,

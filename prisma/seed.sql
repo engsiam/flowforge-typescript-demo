@@ -1,10 +1,10 @@
 -- FlowForge demo seed for PostgreSQL (Neon SQL editor).
 -- Same data as src/lib/seed-data.ts / prisma/seed.ts:
--- 4 users, 4 projects, 16 tasks, 5 activity entries.
+-- 5 users (incl. demo login), 4 projects, 16 tasks, 5 activity entries.
 -- Idempotent: every insert is ON CONFLICT ("id") DO NOTHING,
 -- so re-running never duplicates rows or overwrites live edits.
 -- Dates are relative to when this runs, so the demo always looks current.
--- Prerequisite: prisma/migrations/0_init/migration.sql applied first.
+-- Prerequisites: prisma/migrations/0_init and 1_auth_password_hash applied first.
 
 BEGIN;
 
@@ -13,6 +13,11 @@ INSERT INTO "User" ("id", "name", "email", "role", "avatarColor", "createdAt", "
 INSERT INTO "User" ("id", "name", "email", "role", "avatarColor", "createdAt", "updatedAt") VALUES ('user-ayesha', 'Ayesha Rahman', 'ayesha@example.com', 'MEMBER', '#8b5cf6', (LOCALTIMESTAMP - INTERVAL '3 minutes'), (LOCALTIMESTAMP - INTERVAL '3 minutes')) ON CONFLICT ("id") DO NOTHING;
 INSERT INTO "User" ("id", "name", "email", "role", "avatarColor", "createdAt", "updatedAt") VALUES ('user-tanvir', 'Tanvir Ahmed', 'tanvir@example.com', 'MEMBER', '#f59e0b', (LOCALTIMESTAMP - INTERVAL '2 minutes'), (LOCALTIMESTAMP - INTERVAL '2 minutes')) ON CONFLICT ("id") DO NOTHING;
 INSERT INTO "User" ("id", "name", "email", "role", "avatarColor", "createdAt", "updatedAt") VALUES ('user-maria', 'Maria Gomez', 'maria@example.com', 'MEMBER', '#ec4899', (LOCALTIMESTAMP - INTERVAL '1 minutes'), (LOCALTIMESTAMP - INTERVAL '1 minutes')) ON CONFLICT ("id") DO NOTHING;
+
+-- Demo login account: demo@flowforge.app / demo1234 (scrypt hash below).
+-- ON CONFLICT updates the hash so databases seeded before auth existed
+-- gain a working demo login when this file is re-run.
+INSERT INTO "User" ("id", "name", "email", "passwordHash", "role", "avatarColor", "createdAt", "updatedAt") VALUES ('user-demo', 'Demo User', 'demo@flowforge.app', 'scrypt$7e919f31ea3199ffd3413979536b8b4a$ab53a443d71045ba82ec3c29e3324132bebad417c7ac0809cd2d8c2439f67f1306f42f2c6cb626a859342ba621994ebf6d664dbd00c62ec7664a735c4399c611', 'ADMIN', '#b4f224', LOCALTIMESTAMP, LOCALTIMESTAMP) ON CONFLICT ("id") DO UPDATE SET "passwordHash" = EXCLUDED."passwordHash";
 
 -- Projects
 INSERT INTO "Project" ("id", "name", "description", "status", "color", "ownerId", "createdAt", "updatedAt") VALUES ('project-website', 'Client Website Redesign', 'Marketing site rebuild with Next.js, new brand system and 95+ Lighthouse scores.', 'ACTIVE', '#14b8a6', 'user-shohrab', (LOCALTIMESTAMP - INTERVAL '504 hours'), (LOCALTIMESTAMP - INTERVAL '3 hours')) ON CONFLICT ("id") DO NOTHING;
