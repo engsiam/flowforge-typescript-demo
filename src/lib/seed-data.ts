@@ -1,4 +1,4 @@
-import type { ActivityAction, ActivityEntry, Project, Task, User } from "./types";
+import type { ActivityAction, ActivityEntry, AuthUser, Project, Task, User } from "./types";
 
 /**
  * Demo seed data — single source of truth shared by:
@@ -26,7 +26,27 @@ export function seedUsers(): User[] {
     { id: "user-ayesha", name: "Ayesha Rahman", email: "ayesha@example.com", role: "member", avatarColor: "#8b5cf6" },
     { id: "user-tanvir", name: "Tanvir Ahmed", email: "tanvir@example.com", role: "member", avatarColor: "#f59e0b" },
     { id: "user-maria", name: "Maria Gomez", email: "maria@example.com", role: "member", avatarColor: "#ec4899" },
+    // Demo login account (see DEMO_EMAIL in src/lib/auth.ts). Shown
+    // pre-filled on the login page for employer review.
+    { id: "user-demo", name: "Demo User", email: "demo@flowforge.app", role: "admin", avatarColor: "#b4f224" },
   ];
+}
+
+/**
+ * Seed users with password hashes, for authentication lookups.
+ * Only the demo account can sign in; team members have no password
+ * (null hash) and exist for assignment/activity display. The hash
+ * below is scrypt("demo1234") — the plain password is public demo
+ * material, documented in the README and on the login page.
+ */
+export function seedAuthUsers(): AuthUser[] {
+  return seedUsers().map((user) => ({
+    ...user,
+    passwordHash:
+      user.id === "user-demo"
+        ? "scrypt$7e919f31ea3199ffd3413979536b8b4a$ab53a443d71045ba82ec3c29e3324132bebad417c7ac0809cd2d8c2439f67f1306f42f2c6cb626a859342ba621994ebf6d664dbd00c62ec7664a735c4399c611"
+        : null,
+  }));
 }
 
 export function seedProjects(): Project[] {

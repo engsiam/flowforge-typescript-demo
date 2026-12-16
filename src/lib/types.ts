@@ -21,6 +21,15 @@ export interface User {
   avatarColor: string;
 }
 
+/**
+ * A user plus their stored password hash. Server-only: the hash must
+ * never be serialised into an API response, so routes map back to
+ * the public User shape before replying.
+ */
+export interface AuthUser extends User {
+  passwordHash: string | null;
+}
+
 export interface Project {
   id: string;
   name: string;
@@ -113,7 +122,7 @@ export interface TaskFilter {
 /** Uniform API error envelope. */
 export interface ApiError {
   error: {
-    code: "VALIDATION_ERROR" | "NOT_FOUND" | "BAD_REQUEST" | "INTERNAL_ERROR";
+    code: "VALIDATION_ERROR" | "NOT_FOUND" | "BAD_REQUEST" | "UNAUTHORIZED" | "INTERNAL_ERROR";
     message: string;
     issues?: Array<{ path: string; message: string }>;
   };

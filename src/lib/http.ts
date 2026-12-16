@@ -19,6 +19,10 @@ export function fail(
   return NextResponse.json(body, { status });
 }
 
+export function unauthorized(message = "You must be signed in"): NextResponse {
+  return fail("UNAUTHORIZED", message, 401);
+}
+
 export function notFound(resource: string): NextResponse {
   return fail("NOT_FOUND", `${resource} not found`, 404);
 }

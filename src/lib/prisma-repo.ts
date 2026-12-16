@@ -17,7 +17,7 @@ import {
 import type { CreateProjectInput, CreateTaskInput, UpdateProjectInput, UpdateTaskInput } from "./schemas";
 import { ACTOR_ID, seedUsers } from "./seed-data";
 import type { Repository } from "./store";
-import type { ActivityAction, ActivityEntry, Project, Task, User } from "./types";
+import type { ActivityAction, ActivityEntry, AuthUser, Project, Task, User } from "./types";
 
 /**
  * PostgreSQL repository (Prisma) — used in production (Neon) whenever
@@ -138,6 +138,14 @@ export class PrismaRepository implements Repository {
     const db = await getClient();
     const rows = await db.user.findMany({ orderBy: { createdAt: "asc" } });
     return rows.map(toUser);
+  }
+
+  async findUserByEmail(email: string): Promise<AuthUser | undefined> {
+    const db = await getClient();
+    const row = await db.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+    });
+    return row ? { ...toUser(row), passwordHash: row.passwordHash } : undefined;
   }
 
   async listProjects(): Promise<Project[]> {

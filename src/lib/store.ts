@@ -1,7 +1,7 @@
 import { PrismaRepository } from "./prisma-repo";
 import type { CreateProjectInput, CreateTaskInput, UpdateProjectInput, UpdateTaskInput } from "./schemas";
-import { ACTOR_ID, seedActivityEntries, seedProjects, seedTasks, seedUsers } from "./seed-data";
-import type { ActivityAction, ActivityEntry, Project, Task, User } from "./types";
+import { ACTOR_ID, seedActivityEntries, seedAuthUsers, seedProjects, seedTasks } from "./seed-data";
+import type { ActivityAction, ActivityEntry, AuthUser, Project, Task, User } from "./types";
 
 /**
  * Repository layer.
@@ -18,6 +18,8 @@ import type { ActivityAction, ActivityEntry, Project, Task, User } from "./types
  */
 export interface Repository {
   listUsers(): Promise<User[]>;
+  /** Auth lookup by email (case-insensitive); includes password hash. */
+  findUserByEmail(email: string): Promise<AuthUser | undefined>;
   listProjects(): Promise<Project[]>;
   getProject(id: string): Promise<Project | undefined>;
   createProject(input: CreateProjectInput): Promise<Project>;
@@ -47,7 +49,7 @@ function nextId(prefix: string): string {
 }
 
 export class InMemoryRepository implements Repository {
-  private users: User[] = seedUsers();
+  private users: AuthUser[] = seedAuthUsers();
   private projects: Project[] = seedProjects();
   private tasks: Task[] = seedTasks();
   private activity: ActivityEntry[] = seedActivityEntries();
@@ -65,7 +67,13 @@ export class InMemoryRepository implements Repository {
   }
 
   async listUsers(): Promise<User[]> {
-    return [...this.users];
+    // Strip password hashes: listUsers feeds the public API.
+    return this.users.map(({ passwordHash: _passwordHash, ...user }) => user);
+  }
+
+  async findUserByEmail(email: string): Promise<AuthUser | undefined> {
+    const normalized = email.trim().toLowerCase();
+    return this.users.find((user) => user.email.toLowerCase() === normalized);
   }
 
   async listProjects(): Promise<Project[]> {

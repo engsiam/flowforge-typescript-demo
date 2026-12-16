@@ -24,6 +24,16 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     | null;
 
   if (!response.ok) {
+    // Session expired mid-use: send the user back to sign in rather
+    // than leaving them on a page where every action fails.
+    if (
+      response.status === 401 &&
+      !path.startsWith("/api/auth/") &&
+      typeof window !== "undefined" &&
+      window.location.pathname !== "/login"
+    ) {
+      window.location.assign("/login");
+    }
     const errorBody = body as ApiError | null;
     const issues = errorBody?.error?.issues ?? [];
     const message =
