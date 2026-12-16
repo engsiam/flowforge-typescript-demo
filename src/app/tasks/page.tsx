@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { api, formatDate } from "@/lib/client";
 import { isOverdue, PRIORITY_LABELS, STATUS_LABELS } from "@/lib/logic";
 import type { CreateTaskInput } from "@/lib/schemas";
@@ -19,13 +19,17 @@ import {
   Avatar,
   EmptyState,
   Modal,
+  PageHeader,
   PriorityBadge,
   StatusBadge,
   useToast,
 } from "@/components/ui";
+import { TaskPanel } from "@/components/task-panel";
+import { IconCalendar, IconPlus, IconSearch } from "@/components/icons";
 
 function TasksContent() {
   const toast = useToast();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const initialProjectId = searchParams.get("projectId") ?? "";
 
@@ -40,7 +44,9 @@ function TasksContent() {
   const [sortBy, setSortBy] = useState<TaskSortKey>("createdAt");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [editing, setEditing] = useState<TaskView | "new" | null>(null);
+  const [selected, setSelected] = useState<TaskView | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const deepLinkHandled = useRef<string | null>(null);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -76,6 +82,31 @@ function TasksContent() {
       .catch((err: Error) => toast("error", err.message));
   }, [toast]);
 
+  // Command palette deep links: ?new=1 opens create, ?task=<id> opens the
+  // slide-over. The URL is cleaned so a refresh does not reopen them.
+  useEffect(() => {
+    const key = searchParams.toString();
+    if (deepLinkHandled.current === key) return;
+    if (searchParams.get("new") === "1") {
+      deepLinkHandled.current = key;
+      setEditing("new");
+      router.replace("/tasks", { scroll: false });
+      return;
+    }
+    const taskId = searchParams.get("task");
+    if (taskId) {
+      deepLinkHandled.current = key;
+      api
+        .get<TaskView[]>("/api/tasks")
+        .then((all) => {
+          const found = all.find((task) => task.id === taskId);
+          if (found) setSelected(found);
+        })
+        .catch(() => {})
+        .finally(() => router.replace("/tasks", { scroll: false }));
+    }
+  }, [router, searchParams]);
+
   async function handleSave(input: CreateTaskInput) {
     setSubmitting(true);
     try {
@@ -83,7 +114,8 @@ function TasksContent() {
         await api.post<TaskView>("/api/tasks", input);
         toast("success", `Task “${input.title}” created`);
       } else if (editing) {
-        await api.patch<TaskView>(`/api/tasks/${editing.id}`, input);
+        const updated = await api.patch<TaskView>(`/api/tasks/${editing.id}`, input);
+        if (selected?.id === updated.id) setSelected(updated);
         toast("success", `Task “${input.title}” updated`);
       }
       setEditing(null);
@@ -97,7 +129,8 @@ function TasksContent() {
 
   async function handleStatusChange(task: TaskView, nextStatus: TaskStatus) {
     try {
-      await api.patch<TaskView>(`/api/tasks/${task.id}`, { status: nextStatus });
+      const updated = await api.patch<TaskView>(`/api/tasks/${task.id}`, { status: nextStatus });
+      if (selected?.id === updated.id) setSelected(updated);
       toast("success", `“${task.title}” → ${STATUS_LABELS[nextStatus]}`);
       await loadTasks();
     } catch (err) {
@@ -109,6 +142,7 @@ function TasksContent() {
     if (!window.confirm(`Delete task “${task.title}”?`)) return;
     try {
       await api.delete(`/api/tasks/${task.id}`);
+      if (selected?.id === task.id) setSelected(null);
       toast("success", `Task “${task.title}” deleted`);
       await loadTasks();
     } catch (err) {
@@ -116,46 +150,42 @@ function TasksContent() {
     }
   }
 
-  const userColor = (id: string | null) =>
-    users.find((user) => user.id === id)?.avatarColor ?? "#64748b";
-
   const hasFilters = Boolean(search || status || priority || projectId || assigneeId);
 
   return (
     <div className="fade-up">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent-300">Workspace</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Tasks</h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Search, filter and sort run on the server via{" "}
-            <code className="rounded bg-white/10 px-1.5 py-0.5 text-xs text-accent-300">GET /api/tasks</code> query
-            parameters, validated by zod.
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="Workspace"
+        title="Tasks"
+        description="Every task across the workspace. Filter by project, person or status to find what you need."
+      >
         <button
           type="button"
           className="btn-primary"
           onClick={() => setEditing("new")}
           disabled={projects.length === 0}
         >
-          + New task
+          <IconPlus className="h-4 w-4" />
+          New task
         </button>
-      </div>
+      </PageHeader>
 
-      <section className="card mt-6 p-4" aria-label="Task filters">
+      <section className="card mt-6 p-4 sm:p-5" aria-label="Task filters">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="xl:col-span-2">
             <label className="label" htmlFor="task-search">
               Search
             </label>
-            <input
-              id="task-search"
-              className="input"
-              placeholder="Search title or description…"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+            <div className="relative">
+              <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
+              <input
+                id="task-search"
+                className="input pl-9"
+                placeholder="Search title or description"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </div>
           </div>
           <div>
             <label className="label" htmlFor="filter-status">
@@ -263,7 +293,7 @@ function TasksContent() {
         {hasFilters && (
           <button
             type="button"
-            className="mt-3 text-[13px] font-semibold text-accent-300 hover:underline"
+            className="mt-3 text-[13px] font-medium text-accent hover:underline"
             onClick={() => {
               setSearch("");
               setStatus("");
@@ -280,10 +310,10 @@ function TasksContent() {
       <div className="mt-5">
         {tasks === null ? (
           <div className="card animate-pulse p-6" aria-label="Loading tasks">
-            <div className="h-4 w-40 rounded bg-white/10" />
+            <div className="h-4 w-40 rounded bg-raise" />
             <div className="mt-4 space-y-3">
               {[0, 1, 2, 3].map((index) => (
-                <div key={index} className="h-12 rounded-xl bg-white/5" />
+                <div key={index} className="h-12 rounded-md bg-raise" />
               ))}
             </div>
           </div>
@@ -297,98 +327,121 @@ function TasksContent() {
             }
             action={
               <button type="button" className="btn-primary" onClick={() => setEditing("new")}>
-                + New task
+                <IconPlus className="h-4 w-4" />
+                New task
               </button>
             }
           />
         ) : (
           <>
-            <p className="mb-3 text-[13px] text-slate-400">
-              Showing <span className="font-bold text-slate-100">{tasks.length}</span> task
-              {tasks.length === 1 ? "" : "s"}
+            <p className="mb-3 text-[13px] text-ink-muted">
+              {tasks.length} task{tasks.length === 1 ? "" : "s"}
+              {hasFilters ? " match the current filters" : " in the workspace"}
             </p>
-            <ul className="flex flex-col gap-3">
-              {tasks.map((task) => {
-                const overdue = isOverdue(task, todayIso);
-                return (
-                  <li key={task.id} className="card p-4 transition hover:border-accent-400/30 sm:p-5">
-                    <div className="flex flex-wrap items-start gap-3">
-                      <span
-                        className="mt-1 h-9 w-1.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: task.projectColor }}
-                        aria-hidden
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={`font-semibold leading-snug ${
-                            task.status === "done" ? "text-slate-400 line-through" : ""
-                          }`}
+            <div className="overflow-hidden rounded-lg border border-line bg-panel shadow-panel">
+              <ul className="divide-y divide-line">
+                {tasks.map((task) => {
+                  const overdue = isOverdue(task, todayIso);
+                  return (
+                    <li
+                      key={task.id}
+                      onClick={() => setSelected(task)}
+                      className="cursor-pointer px-5 py-4 transition-colors duration-150 hover:bg-raise"
+                    >
+                      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
+                        <div className="min-w-0 flex-1 basis-64">
+                          <p
+                            className={`text-[15px] font-medium leading-snug ${
+                              task.status === "done" ? "text-ink-muted line-through" : "text-ink"
+                            }`}
+                          >
+                            {task.title}
+                          </p>
+                          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted">
+                            <span>{task.projectName}</span>
+                            <span aria-hidden className="text-line">|</span>
+                            <span
+                              className={`inline-flex items-center gap-1 ${overdue ? "font-medium text-danger" : ""}`}
+                            >
+                              <IconCalendar className="h-3.5 w-3.5" />
+                              {overdue ? "Overdue · " : "Due "}
+                              {formatDate(task.dueDate)}
+                            </span>
+                            {task.assigneeName && (
+                              <>
+                                <span aria-hidden className="text-line">|</span>
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Avatar
+                                    name={task.assigneeName}
+                                    color={users.find((user) => user.id === task.assigneeId)?.avatarColor}
+                                    size={18}
+                                  />
+                                  {task.assigneeName}
+                                </span>
+                              </>
+                            )}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-4 pt-0.5">
+                          <PriorityBadge priority={task.priority} />
+                          <StatusBadge status={task.status} />
+                        </div>
+                      </div>
+                      <div
+                        className="mt-3 flex flex-wrap items-center gap-2"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        <label className="sr-only" htmlFor={`status-${task.id}`}>
+                          Change status of {task.title}
+                        </label>
+                        <select
+                          id={`status-${task.id}`}
+                          className="input w-auto px-2.5 py-1.5 text-[13px]"
+                          value={task.status}
+                          onChange={(event) =>
+                            void handleStatusChange(task, event.target.value as TaskStatus)
+                          }
                         >
-                          {task.title}
-                        </p>
-                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-400">
-                          <span>{task.projectName}</span>
-                          <span aria-hidden>·</span>
-                          <span className={overdue ? "font-semibold text-rose-300" : ""}>
-                            {overdue ? "Overdue · " : "Due "}
-                            {formatDate(task.dueDate)}
-                          </span>
-                          {task.assigneeName && (
-                            <>
-                              <span aria-hidden>·</span>
-                              <span className="inline-flex items-center gap-1.5">
-                                <Avatar name={task.assigneeName} color={userColor(task.assigneeId)} size={18} />
-                                {task.assigneeName}
-                              </span>
-                            </>
-                          )}
-                        </p>
+                          {TASK_STATUSES.map((value) => (
+                            <option key={value} value={value}>
+                              {STATUS_LABELS[value]}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-soft transition-colors hover:bg-raise hover:text-ink"
+                          onClick={() => setEditing(task)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-danger transition-colors hover:bg-danger/10"
+                          onClick={() => void handleDelete(task)}
+                        >
+                          Delete
+                        </button>
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center gap-2">
-                        <PriorityBadge priority={task.priority} />
-                        <StatusBadge status={task.status} />
-                      </div>
-                    </div>
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/5 pt-3.5">
-                      <label className="sr-only" htmlFor={`status-${task.id}`}>
-                        Change status of {task.title}
-                      </label>
-                      <select
-                        id={`status-${task.id}`}
-                        className="input w-auto px-3 py-1.5 text-[13px]"
-                        value={task.status}
-                        onChange={(event) =>
-                          void handleStatusChange(task, event.target.value as TaskStatus)
-                        }
-                      >
-                        {TASK_STATUSES.map((value) => (
-                          <option key={value} value={value}>
-                            {STATUS_LABELS[value]}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        className="btn-ghost px-3.5 py-1.5 text-[13px]"
-                        onClick={() => setEditing(task)}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="btn-danger px-3.5 py-1.5 text-[13px]"
-                        onClick={() => void handleDelete(task)}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           </>
         )}
       </div>
+
+      {selected !== null && (
+        <TaskPanel
+          task={selected}
+          users={users}
+          onClose={() => setSelected(null)}
+          onStatusChange={(task, status) => void handleStatusChange(task, status)}
+          onEdit={(task) => setEditing(task)}
+          onDelete={(task) => void handleDelete(task)}
+        />
+      )}
 
       {editing !== null && (
         <Modal title={editing === "new" ? "Create task" : "Edit task"} onClose={() => setEditing(null)}>
@@ -409,7 +462,9 @@ function TasksContent() {
 
 export default function TasksPage() {
   return (
-    <Suspense fallback={<div className="card animate-pulse p-8 text-sm text-slate-400">Loading tasks…</div>}>
+    <Suspense
+      fallback={<div className="card animate-pulse p-8 text-[13px] text-ink-muted">Loading tasks…</div>}
+    >
       <TasksContent />
     </Suspense>
   );
