@@ -7,7 +7,7 @@ import type { CreateTaskInput } from "@/lib/schemas";
 import type { ProjectWithStats, TaskStatus, TaskView, User } from "@/lib/types";
 import { TASK_STATUSES } from "@/lib/types";
 import { TaskForm } from "@/components/task-form";
-import { Avatar, Modal, PageHeader, PriorityBadge, STATUS_DOT, useToast } from "@/components/ui";
+import { Avatar, ConfirmDialog, Modal, PageHeader, PriorityBadge, STATUS_DOT, useToast } from "@/components/ui";
 import { TaskPanel } from "@/components/task-panel";
 import { IconArrowLeft, IconArrowRight, IconCalendar, IconPlus } from "@/components/icons";
 
@@ -18,10 +18,14 @@ export default function BoardPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [projectFilter, setProjectFilter] = useState("");
   const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
+  const [draggingId, setDraggingId] = useState<string | null>(null);
   const [creatingIn, setCreatingIn] = useState<TaskStatus | null>(null);
   const [editing, setEditing] = useState<TaskView | null>(null);
   const [selected, setSelected] = useState<TaskView | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Task awaiting delete confirmation, plus its in-flight state.
+  const [deleting, setDeleting] = useState<TaskView | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   // A drag ends with dragend; the click that can follow it must not open
   // the slide-over, so remember when the last drag finished.
   const lastDragEnd = useRef(0);
@@ -71,6 +75,7 @@ export default function BoardPage() {
   function handleDrop(event: DragEvent, status: TaskStatus) {
     event.preventDefault();
     setDragOver(null);
+    setDraggingId(null);
     const taskId = event.dataTransfer.getData("text/plain");
     const task = (tasks ?? []).find((item) => item.id === taskId);
     if (task) void moveTask(task, status);
@@ -97,15 +102,19 @@ export default function BoardPage() {
     }
   }
 
-  async function handleDelete(task: TaskView) {
-    if (!window.confirm(`Delete task “${task.title}”?`)) return;
+  async function confirmDelete() {
+    if (!deleting) return;
+    setDeleteBusy(true);
     try {
-      await api.delete(`/api/tasks/${task.id}`);
-      if (selected?.id === task.id) setSelected(null);
-      toast("success", `Task “${task.title}” deleted`);
+      await api.delete(`/api/tasks/${deleting.id}`);
+      if (selected?.id === deleting.id) setSelected(null);
+      toast("success", `Task “${deleting.title}” deleted`);
+      setDeleting(null);
       await load();
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "Could not delete task");
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -163,9 +172,9 @@ export default function BoardPage() {
                 }}
                 onDragLeave={() => setDragOver((current) => (current === status ? null : current))}
                 onDrop={(event) => handleDrop(event, status)}
-                className={`rounded-lg border p-3 transition-colors duration-150 ${
-                  dragOver === status
-                    ? "border-accent/40 bg-accent-dim"
+                className={`board-column rounded-lg border p-3 ${
+                  dragOver === status && draggingId !== null
+                    ? "drop-target"
                     : "border-line bg-panel"
                 }`}
               >
@@ -204,14 +213,21 @@ export default function BoardPage() {
                         onDragStart={(event) => {
                           event.dataTransfer.setData("text/plain", task.id);
                           event.dataTransfer.effectAllowed = "move";
+                          // Slight delay so the browser snapshots the card
+                          // as the drag ghost before we lift/fade the source.
+                          window.setTimeout(() => setDraggingId(task.id), 0);
                         }}
                         onDragEnd={() => {
                           lastDragEnd.current = Date.now();
+                          setDraggingId(null);
+                          setDragOver(null);
                         }}
                         onClick={() => {
                           if (Date.now() - lastDragEnd.current > 200) setSelected(task);
                         }}
-                        className="cursor-grab rounded-md border border-line bg-raise p-3.5 shadow-panel transition-colors duration-150 hover:border-[#2E3038] active:cursor-grabbing"
+                        className={`board-card cursor-grab rounded-md border border-line bg-raise p-3.5 shadow-panel hover:border-[var(--c-hover-border)] active:cursor-grabbing ${
+                          draggingId === task.id ? "dragging" : ""
+                        }`}
                       >
                         <p className="text-xs font-medium uppercase tracking-[0.06em] text-ink-muted">
                           {task.projectName}
@@ -271,7 +287,7 @@ export default function BoardPage() {
                             <button
                               type="button"
                               className="rounded-md px-1.5 py-1.5 text-xs font-medium text-danger transition-colors duration-150 hover:bg-danger/10"
-                              onClick={() => void handleDelete(task)}
+                              onClick={() => setDeleting(task)}
                             >
                               Delete
                             </button>
@@ -287,6 +303,21 @@ export default function BoardPage() {
         </div>
       )}
 
+      {deleting !== null && (
+        <ConfirmDialog
+          title="Delete this task?"
+          description={
+            <>
+              “<span className="font-medium text-ink-soft">{deleting.title}</span>” will be
+              permanently deleted from {deleting.projectName}. This cannot be undone.
+            </>
+          }
+          busy={deleteBusy}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => void confirmDelete()}
+        />
+      )}
+
       {selected !== null && (
         <TaskPanel
           task={selected}
@@ -294,7 +325,7 @@ export default function BoardPage() {
           onClose={() => setSelected(null)}
           onStatusChange={(task, status) => void moveTask(task, status)}
           onEdit={(task) => setEditing(task)}
-          onDelete={(task) => void handleDelete(task)}
+          onDelete={(task) => setDeleting(task)}
         />
       )}
 
