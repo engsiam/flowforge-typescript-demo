@@ -108,3 +108,20 @@ export const IconLogout = base(
     <path d="m16 17 5-5-5-5M21 12H9" />
   </>,
 );
+
+export const IconSun = base(
+  <>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19" />
+  </>,
+);
+
+export const IconMoon = base(<path d="M20 13.5A8 8 0 1 1 10.5 4a6.5 6.5 0 0 0 9.5 9.5Z" />);
+
+export const IconDownload = base(
+  <path d="M12 4v11M7.5 11.5 12 16l4.5-4.5M4.5 20h15" />,
+);
+
+export const IconMessage = base(
+  <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H9l-5 4v-14.5Z" />,
+);

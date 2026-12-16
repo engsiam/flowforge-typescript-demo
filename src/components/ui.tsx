@@ -11,7 +11,7 @@ import {
 } from "react";
 import { PRIORITY_LABELS, STATUS_LABELS } from "@/lib/logic";
 import type { TaskPriority, TaskStatus } from "@/lib/types";
-import { IconCheck, IconX } from "./icons";
+import { IconCheck, IconTrash, IconX } from "./icons";
 
 /* ------------------------------------------------------------------ Toast */
 
@@ -256,6 +256,141 @@ export function Modal({
           </button>
         </div>
         {children}
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------- Confirm dialog */
+
+/**
+ * Premium replacement for window.confirm on destructive actions.
+ *
+ * Why custom: the native dialog breaks the product's look and cannot show
+ * the consequence (what else gets deleted) or a loading state. Cancel is
+ * focused first so an accidental Enter never deletes anything; Esc and
+ * backdrop clicks cancel, but not while the delete is in flight.
+ */
+export function ConfirmDialog({
+  title,
+  description,
+  confirmLabel = "Delete",
+  busy = false,
+  onCancel,
+  onConfirm,
+}: {
+  title: string;
+  description: ReactNode;
+  confirmLabel?: string;
+  busy?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    // Remember where focus was so closing returns the user to their place.
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    cancelRef.current?.focus();
+    return () => previouslyFocused?.focus?.();
+  }, []);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape" && !busy) {
+        onCancel();
+        return;
+      }
+      // Keep Tab inside the dialog — it is modal, so focus must not escape
+      // to the page behind it.
+      if (event.key === "Tab") {
+        const buttons = [cancelRef.current, confirmRef.current].filter(
+          (button): button is HTMLButtonElement => button !== null && !button.disabled,
+        );
+        if (buttons.length === 0) return;
+        const first = buttons[0]!;
+        const last = buttons[buttons.length - 1]!;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [busy, onCancel]);
+
+  return (
+    <div
+      className="backdrop-in fixed inset-0 z-[95] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-6"
+      onClick={() => {
+        if (!busy) onCancel();
+      }}
+    >
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="confirm-dialog-title"
+        aria-describedby="confirm-dialog-description"
+        className="fade-up w-full max-w-md rounded-t-xl border border-line bg-panel p-6 shadow-modal sm:rounded-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start gap-4">
+          <span
+            aria-hidden
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-danger/30 bg-danger/10 text-danger"
+          >
+            <IconTrash className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h2
+              id="confirm-dialog-title"
+              className="text-base font-semibold tracking-[-0.02em] text-ink"
+            >
+              {title}
+            </h2>
+            <p
+              id="confirm-dialog-description"
+              className="mt-1.5 text-[13px] leading-relaxed text-ink-muted"
+            >
+              {description}
+            </p>
+          </div>
+        </div>
+        <div className="mt-6 flex flex-col-reverse gap-2 border-t border-line pt-5 sm:flex-row sm:justify-end">
+          <button
+            ref={cancelRef}
+            type="button"
+            className="btn-ghost"
+            onClick={onCancel}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+          <button
+            ref={confirmRef}
+            type="button"
+            onClick={onConfirm}
+            disabled={busy}
+            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-danger px-3.5 py-2 text-[13px] font-semibold text-black transition-colors duration-150 hover:bg-[#FA8A80] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/50 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {busy ? (
+              <>
+                <span
+                  aria-hidden
+                  className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-black/30 border-t-black"
+                />
+                Deleting…
+              </>
+            ) : (
+              confirmLabel
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );

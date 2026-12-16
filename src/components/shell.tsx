@@ -5,10 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { api } from "@/lib/client";
 import type { User } from "@/lib/types";
-import { Avatar, ToastProvider } from "./ui";
+import { Avatar, Modal, ToastProvider } from "./ui";
 import { CommandPalette } from "./command-palette";
 import {
   IconActivity,
+  IconCalendar,
   IconCheckSquare,
   IconChevronsLeft,
   IconChevronsRight,
@@ -16,7 +17,9 @@ import {
   IconDashboard,
   IconFolder,
   IconLogout,
+  IconMoon,
   IconSearch,
+  IconSun,
 } from "./icons";
 
 const NAV: { href: string; label: string; icon: ComponentType<{ className?: string }> }[] = [
@@ -24,10 +27,20 @@ const NAV: { href: string; label: string; icon: ComponentType<{ className?: stri
   { href: "/projects", label: "Projects", icon: IconFolder },
   { href: "/tasks", label: "Tasks", icon: IconCheckSquare },
   { href: "/board", label: "Board", icon: IconColumns },
+  { href: "/calendar", label: "Calendar", icon: IconCalendar },
   { href: "/activity", label: "Activity", icon: IconActivity },
 ];
 
 const COLLAPSED_KEY = "flowforge:sidebar-collapsed";
+const THEME_KEY = "flowforge:theme";
+
+const SHORTCUTS: Array<{ keys: string; action: string }> = [
+  { keys: "⌘K / Ctrl+K", action: "Open command palette" },
+  { keys: "N", action: "New task" },
+  { keys: "/", action: "Focus search" },
+  { keys: "?", action: "Keyboard shortcuts" },
+  { keys: "Esc", action: "Close dialog or panel" },
+];
 
 function LogoMark() {
   return (
@@ -83,11 +96,26 @@ export function Shell({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   // Restore the sidebar preference after mount (localStorage is client-only).
   useEffect(() => {
     setCollapsed(window.localStorage.getItem(COLLAPSED_KEY) === "1");
+    // The layout script already applied the saved theme pre-paint;
+    // mirror it into state so the toggle icon is correct.
+    setTheme(document.documentElement.dataset.theme === "light" ? "light" : "dark");
   }, []);
+
+  function toggleTheme() {
+    setTheme((current) => {
+      const next = current === "dark" ? "light" : "dark";
+      if (next === "light") document.documentElement.dataset.theme = "light";
+      else delete document.documentElement.dataset.theme;
+      window.localStorage.setItem(THEME_KEY, next);
+      return next;
+    });
+  }
 
   // Who is signed in? Drives the sidebar identity + sign-out button.
   // Re-checked on navigation so login/logout reflect immediately.
@@ -119,11 +147,41 @@ export function Shell({ children }: { children: ReactNode }) {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
         setPaletteOpen((current) => !current);
+        return;
+      }
+      // Single-key shortcuts must never fire while typing, or with a
+      // modifier held (browser/OS shortcuts win).
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target !== null &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable);
+      if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === "n" || event.key === "N") {
+        event.preventDefault();
+        router.push("/tasks?new=1");
+      } else if (event.key === "/") {
+        event.preventDefault();
+        const search = document.querySelector<HTMLInputElement>("[data-search-input]");
+        if (search) search.focus();
+        else {
+          router.push("/tasks");
+          // Focus once the tasks page has mounted its search box.
+          window.setTimeout(
+            () => document.querySelector<HTMLInputElement>("[data-search-input]")?.focus(),
+            350,
+          );
+        }
+      } else if (event.key === "?") {
+        event.preventDefault();
+        setShortcutsOpen(true);
       }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [router]);
 
   function toggleCollapsed() {
     setCollapsed((current) => {
@@ -207,6 +265,24 @@ export function Shell({ children }: { children: ReactNode }) {
           </nav>
 
           <div className="mt-auto">
+            <div className={`mb-3 flex ${collapsed ? "justify-center" : "px-1"}`}>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                className={`flex items-center gap-2.5 rounded-md py-2 text-[13px] text-ink-muted transition-colors duration-150 hover:bg-raise hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                  collapsed ? "h-9 w-9 justify-center px-0" : "w-full px-2.5"
+                }`}
+              >
+                {theme === "dark" ? (
+                  <IconSun className="h-[17px] w-[17px] shrink-0" />
+                ) : (
+                  <IconMoon className="h-[17px] w-[17px] shrink-0" />
+                )}
+                {!collapsed && (theme === "dark" ? "Light theme" : "Dark theme")}
+              </button>
+            </div>
             {collapsed && (
               <button
                 type="button"
@@ -299,6 +375,15 @@ export function Shell({ children }: { children: ReactNode }) {
               </button>
               <button
                 type="button"
+                onClick={toggleTheme}
+                title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+                className="flex items-center rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-ink-faint transition-colors duration-150 hover:bg-raise hover:text-ink"
+              >
+                {theme === "dark" ? <IconSun className="h-3.5 w-3.5" /> : <IconMoon className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
                 onClick={signOut}
                 title="Sign out"
                 aria-label="Sign out"
@@ -364,6 +449,22 @@ export function Shell({ children }: { children: ReactNode }) {
       </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+      {shortcutsOpen && (
+        <Modal title="Keyboard shortcuts" onClose={() => setShortcutsOpen(false)}>
+          <ul className="divide-y divide-line">
+            {SHORTCUTS.map((shortcut) => (
+              <li key={shortcut.keys} className="flex items-center justify-between gap-4 py-3">
+                <span className="text-[13px] text-ink-soft">{shortcut.action}</span>
+                <span className="kbd">{shortcut.keys}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-4 text-xs leading-relaxed text-ink-faint">
+            Single-key shortcuts pause while you are typing in a form field.
+          </p>
+        </Modal>
+      )}
     </ToastProvider>
   );
 }

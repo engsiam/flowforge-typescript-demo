@@ -1,12 +1,12 @@
 "use client";
 
-import { useEffect } from "react";
-import { formatDate, timeAgo } from "@/lib/client";
+import { useEffect, useState, type FormEvent } from "react";
+import { api, formatDate, timeAgo } from "@/lib/client";
 import { isOverdue, STATUS_LABELS } from "@/lib/logic";
-import type { TaskStatus, TaskView, User } from "@/lib/types";
+import type { CommentView, TaskStatus, TaskView, User } from "@/lib/types";
 import { TASK_STATUSES } from "@/lib/types";
-import { Avatar, PriorityBadge, STATUS_DOT, StatusBadge } from "./ui";
-import { IconCalendar, IconClock, IconPencil, IconTrash, IconX } from "./icons";
+import { Avatar, PriorityBadge, STATUS_DOT, StatusBadge, useToast } from "./ui";
+import { IconCalendar, IconClock, IconMessage, IconPencil, IconTrash, IconX } from "./icons";
 
 interface TaskPanelProps {
   task: TaskView;
@@ -117,6 +117,8 @@ export function TaskPanel({ task, users, onClose, onStatusChange, onEdit, onDele
             )}
           </div>
 
+          <CommentThread taskId={task.id} />
+
           <div className="mt-7">
             <h3 className="eyebrow">Move to</h3>
             <div className="mt-2.5 grid grid-cols-2 gap-2">
@@ -131,7 +133,7 @@ export function TaskPanel({ task, users, onClose, onStatusChange, onEdit, onDele
                     className={`flex items-center gap-2 rounded-md border px-3 py-2 text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                       current
                         ? "cursor-default border-accent/40 bg-accent-dim text-ink"
-                        : "border-line bg-raise text-ink-soft hover:bg-[#1C1D22] hover:text-ink"
+                        : "border-line bg-raise text-ink-soft hover:bg-raise hover:text-ink"
                     }`}
                   >
                     <span
@@ -159,6 +161,122 @@ export function TaskPanel({ task, users, onClose, onStatusChange, onEdit, onDele
           </button>
         </div>
       </aside>
+    </div>
+  );
+}
+
+
+/**
+ * Comment thread for one task. Loads from the API when the panel opens
+ * (and when the task changes); posting appends the server's copy so the
+ * author name/time always match what is stored.
+ */
+function CommentThread({ taskId }: { taskId: string }) {
+  const toast = useToast();
+  const [comments, setComments] = useState<CommentView[] | null>(null);
+  const [draft, setDraft] = useState("");
+  const [posting, setPosting] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setComments(null);
+    api
+      .get<CommentView[]>(`/api/tasks/${taskId}/comments`)
+      .then((list) => {
+        if (!cancelled) setComments(list);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) {
+          toast("error", err.message);
+          setComments([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [taskId, toast]);
+
+  async function handlePost(event: FormEvent) {
+    event.preventDefault();
+    const body = draft.trim();
+    if (!body || posting) return;
+    setPosting(true);
+    try {
+      const created = await api.post<CommentView>(`/api/tasks/${taskId}/comments`, { body });
+      setComments((current) => [...(current ?? []), created]);
+      setDraft("");
+      toast("success", "Comment posted");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : "Could not post comment");
+    } finally {
+      setPosting(false);
+    }
+  }
+
+  return (
+    <div className="mt-7">
+      <h3 className="eyebrow flex items-center gap-1.5">
+        <IconMessage className="h-3.5 w-3.5" />
+        Comments{comments !== null ? ` (${comments.length})` : ""}
+      </h3>
+
+      {comments === null ? (
+        <div className="mt-3 animate-pulse space-y-3" aria-label="Loading comments">
+          {[0, 1].map((index) => (
+            <div key={index} className="flex gap-2.5">
+              <div className="h-7 w-7 shrink-0 rounded-full bg-raise" />
+              <div className="flex-1">
+                <div className="h-3 w-28 rounded bg-raise" />
+                <div className="mt-2 h-3 w-full rounded bg-raise" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : comments.length === 0 ? (
+        <p className="mt-2.5 text-[13px] text-ink-faint">
+          No comments yet. Start the discussion below.
+        </p>
+      ) : (
+        <ul className="mt-3 flex flex-col gap-4">
+          {comments.map((comment) => (
+            <li key={comment.id} className="flex gap-2.5">
+              <Avatar name={comment.authorName} color={comment.authorColor} size={28} />
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-baseline gap-x-2 text-[13px]">
+                  <span className="font-medium text-ink">{comment.authorName}</span>
+                  <span className="text-xs text-ink-faint">{timeAgo(comment.createdAt)}</span>
+                </p>
+                <p className="mt-0.5 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-soft">
+                  {comment.body}
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={handlePost} className="mt-4">
+        <label className="sr-only" htmlFor={`comment-${taskId}`}>
+          Add a comment
+        </label>
+        <textarea
+          id={`comment-${taskId}`}
+          className="input min-h-16 resize-y"
+          placeholder="Write a comment…"
+          value={draft}
+          maxLength={1000}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <div className="mt-2 flex justify-end">
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={posting || draft.trim().length === 0}
+          >
+            {posting ? "Posting…" : "Post comment"}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }
