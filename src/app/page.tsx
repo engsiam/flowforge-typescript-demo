@@ -72,7 +72,7 @@ function Donut({ stats }: { stats: DashboardStats }) {
           role="img"
           aria-label="Tasks by status chart"
         >
-          <circle cx="80" cy="80" r={radius} fill="none" stroke="#212228" strokeWidth="13" />
+          <circle cx="80" cy="80" r={radius} fill="none" stroke="rgb(var(--c-line))" strokeWidth="13" />
           {TASK_STATUSES.map((status) => {
             const value = stats.tasksByStatus[status];
             const length = (value / total) * circumference;
@@ -190,6 +190,98 @@ function CreatedSparkline({ tasks }: { tasks: TaskView[] }) {
         <span>today</span>
       </div>
     </div>
+  );
+}
+
+/**
+ * Weekly completion bar chart — pure CSS bars, no chart library.
+ * Bar heights are relative to the busiest day; today is lime, past
+ * days are muted so the eye lands on "now".
+ */
+function WeeklyCompletionChart({ stats }: { stats: DashboardStats }) {
+  const max = Math.max(1, ...stats.weeklyCompletion.map((day) => day.completed));
+  const total = stats.weeklyCompletion.reduce((sum, day) => sum + day.completed, 0);
+  return (
+    <div className="mt-4 flex flex-1 flex-col justify-end">
+      <p className="text-[13px] text-ink-muted">
+        <span className="text-xl font-semibold tabular-nums text-ink">{total}</span>{" "}
+        task{total === 1 ? "" : "s"} completed in the last 7 days
+      </p>
+      <div
+        className="mt-4 flex h-32 items-end gap-2 sm:gap-3"
+        role="img"
+        aria-label={`Tasks completed per day: ${stats.weeklyCompletion
+          .map((day) => `${day.label} ${day.completed}`)
+          .join(", ")}`}
+      >
+        {stats.weeklyCompletion.map((day, index) => {
+          const isToday = index === stats.weeklyCompletion.length - 1;
+          return (
+            <div key={day.date} className="flex flex-1 flex-col items-center gap-2">
+              <span className="text-xs font-medium tabular-nums text-ink-soft">
+                {day.completed}
+              </span>
+              <div className="flex h-20 w-full max-w-12 items-end self-center rounded-md bg-raise">
+                <div
+                  className={`w-full rounded-md transition-all duration-500 ${
+                    isToday ? "bg-accent" : "bg-ink-faint/60"
+                  }`}
+                  style={{ height: `${Math.max(6, (day.completed / max) * 100)}%` }}
+                />
+              </div>
+              <span
+                className={`text-[11px] ${isToday ? "font-semibold text-ink" : "text-ink-faint"}`}
+              >
+                {isToday ? "Today" : day.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Team workload: one stacked bar per member — lime share is done,
+ * muted share is still open. Sorted busiest first by the API.
+ */
+function TeamWorkloadChart({ stats }: { stats: DashboardStats }) {
+  if (stats.teamWorkload.length === 0) {
+    return <p className="mt-4 text-[13px] text-ink-muted">No assigned tasks yet.</p>;
+  }
+  const max = Math.max(1, ...stats.teamWorkload.map((row) => row.open + row.done));
+  return (
+    <ul className="mt-4 flex flex-col gap-3.5">
+      {stats.teamWorkload.map((row) => {
+        const total = row.open + row.done;
+        return (
+          <li key={row.id}>
+            <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[13px]">
+              <span className="flex min-w-0 items-center gap-2">
+                <Avatar name={row.name} color={row.color} size={20} />
+                <span className="truncate text-ink-soft">{row.name}</span>
+              </span>
+              <span className="shrink-0 tabular-nums text-ink-faint">
+                {row.open} open · {row.done} done
+              </span>
+            </div>
+            <div
+              className="flex h-[7px] overflow-hidden rounded-full bg-raise"
+              role="img"
+              aria-label={`${row.name}: ${row.open} open, ${row.done} done`}
+              style={{ width: `${Math.max(18, (total / max) * 100)}%` }}
+            >
+              <div
+                className="h-full bg-accent transition-all duration-500"
+                style={{ width: `${total === 0 ? 0 : (row.done / total) * 100}%` }}
+              />
+              <div className="h-full flex-1 bg-ink-faint/50" />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -413,6 +505,22 @@ export default function DashboardPage() {
                   })}
                 </ul>
               )}
+            </Tile>
+
+            <Tile
+              title="Weekly completion"
+              hint="Tasks finished per day"
+              className="col-span-2 lg:col-span-7"
+            >
+              <WeeklyCompletionChart stats={stats} />
+            </Tile>
+
+            <Tile
+              title="Team workload"
+              hint="Open vs done per member"
+              className="col-span-2 lg:col-span-5"
+            >
+              <TeamWorkloadChart stats={stats} />
             </Tile>
 
             <Tile

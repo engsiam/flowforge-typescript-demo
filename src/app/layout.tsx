@@ -16,8 +16,16 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
       <body>
+        {/* Apply the saved theme before first paint — no flash of dark
+            for light-theme users. Toggle lives in the shell. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(localStorage.getItem('flowforge:theme')==='light')document.documentElement.dataset.theme='light'}catch(e){}",
+          }}
+        />
         <Shell>{children}</Shell>
       </body>
     </html>
