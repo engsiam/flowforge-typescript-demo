@@ -4,12 +4,14 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { PRIORITY_LABELS, STATUS_LABELS } from "@/lib/logic";
 import type { TaskPriority, TaskStatus } from "@/lib/types";
+import { IconCheck, IconX } from "./icons";
 
 /* ------------------------------------------------------------------ Toast */
 
@@ -46,19 +48,17 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={toast.id}
             role="status"
-            className={`toast-in pointer-events-auto flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm shadow-card backdrop-blur ${
-              toast.kind === "success"
-                ? "border-accent-400/40 bg-ink-800/95 text-teal-50"
-                : "border-rose-400/40 bg-ink-800/95 text-rose-50"
-            }`}
+            className="toast-in pointer-events-auto flex items-start gap-2.5 rounded-lg border border-line bg-raise px-4 py-3 text-[13px] text-ink shadow-modal"
           >
             <span
               aria-hidden
-              className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
-                toast.kind === "success" ? "bg-accent-500 text-white" : "bg-rose-500 text-white"
-              }`}
+              className={`mt-0.5 shrink-0 ${toast.kind === "success" ? "text-accent" : "text-danger"}`}
             >
-              {toast.kind === "success" ? "✓" : "!"}
+              {toast.kind === "success" ? (
+                <IconCheck className="h-4 w-4" />
+              ) : (
+                <IconX className="h-4 w-4" />
+              )}
             </span>
             <span className="leading-snug">{toast.message}</span>
           </div>
@@ -68,45 +68,68 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/* ----------------------------------------------------------------- Badges */
+/* ------------------------------------------------------- Status / priority */
 
-const STATUS_STYLES: Record<TaskStatus, string> = {
-  todo: "bg-slate-400/15 text-slate-300",
-  in_progress: "bg-sky-400/15 text-sky-300",
-  in_review: "bg-violet-400/15 text-violet-300",
-  done: "bg-emerald-400/15 text-emerald-300",
+/** Meaning colours only — the lime accent is reserved for "done". */
+export const STATUS_DOT: Record<TaskStatus, string> = {
+  todo: "#62666D",
+  in_progress: "#4CC2FF",
+  in_review: "#A78BFA",
+  done: "#B4F224",
 };
 
-const PRIORITY_STYLES: Record<TaskPriority, string> = {
-  low: "bg-slate-400/15 text-slate-400",
-  medium: "bg-amber-400/15 text-amber-300",
-  high: "bg-orange-400/15 text-orange-300",
-  urgent: "bg-rose-400/15 text-rose-300",
+export const PRIORITY_DOT: Record<TaskPriority, string> = {
+  low: "#62666D",
+  medium: "#8A8F98",
+  high: "#FDB022",
+  urgent: "#F97066",
 };
 
 export function StatusBadge({ status }: { status: TaskStatus }) {
-  return <span className={`badge ${STATUS_STYLES[status]}`}>{STATUS_LABELS[status]}</span>;
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raise px-2.5 py-1 text-xs font-medium text-ink-soft">
+      <span
+        aria-hidden
+        className="h-[7px] w-[7px] rounded-full"
+        style={{ backgroundColor: STATUS_DOT[status] }}
+      />
+      {STATUS_LABELS[status]}
+    </span>
+  );
 }
 
 export function PriorityBadge({ priority }: { priority: TaskPriority }) {
-  return <span className={`badge ${PRIORITY_STYLES[priority]}`}>{PRIORITY_LABELS[priority]}</span>;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-full border border-line bg-raise px-2.5 py-1 text-xs ${
+        priority === "urgent" ? "font-medium text-danger" : "text-ink-muted"
+      }`}
+    >
+      <span
+        aria-hidden
+        className="h-[7px] w-[7px] rounded-full"
+        style={{ backgroundColor: PRIORITY_DOT[priority] }}
+      />
+      {PRIORITY_LABELS[priority]}
+    </span>
+  );
 }
 
 /* --------------------------------------------------------------- Progress */
 
-export function ProgressBar({ value, color = "#14b8a6" }: { value: number; color?: string }) {
+export function ProgressBar({ value }: { value: number; color?: string }) {
   const clamped = Math.min(100, Math.max(0, value));
   return (
     <div
-      className="h-2 w-full overflow-hidden rounded-full bg-white/10"
+      className="h-[5px] w-full overflow-hidden rounded-full bg-raise"
       role="progressbar"
       aria-valuenow={clamped}
       aria-valuemin={0}
       aria-valuemax={100}
     >
       <div
-        className="h-full rounded-full transition-all duration-500"
-        style={{ width: `${clamped}%`, background: `linear-gradient(90deg, ${color}, #8b5cf6)` }}
+        className="h-full rounded-full bg-accent transition-all duration-500"
+        style={{ width: `${clamped}%` }}
       />
     </div>
   );
@@ -114,7 +137,15 @@ export function ProgressBar({ value, color = "#14b8a6" }: { value: number; color
 
 /* ----------------------------------------------------------------- Avatar */
 
-export function Avatar({ name, color, size = 28 }: { name: string; color: string; size?: number }) {
+export function Avatar({
+  name,
+  color,
+  size = 28,
+}: {
+  name: string;
+  color?: string;
+  size?: number;
+}) {
   const label = name
     .split(" ")
     .map((part) => part[0])
@@ -125,11 +156,60 @@ export function Avatar({ name, color, size = 28 }: { name: string; color: string
   return (
     <span
       title={name}
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white ring-2 ring-ink-900"
-      style={{ width: size, height: size, backgroundColor: color, fontSize: size * 0.38 }}
+      className="inline-flex shrink-0 items-center justify-center rounded-full border border-line bg-raise font-semibold text-ink-soft"
+      style={{
+        width: size,
+        height: size,
+        fontSize: size * 0.36,
+        // A member's own colour tints the chip; it never fills it solid.
+        ...(color ? { backgroundColor: `${color}26`, color } : {}),
+      }}
     >
       {label}
     </span>
+  );
+}
+
+export function AvatarStack({
+  people,
+  size = 26,
+}: {
+  people: { name: string; color?: string }[];
+  size?: number;
+}) {
+  return (
+    <span className="inline-flex -space-x-1.5">
+      {people.map((person) => (
+        <span key={person.name} className="rounded-full ring-2 ring-panel">
+          <Avatar name={person.name} color={person.color} size={size} />
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------ Page header */
+
+export function PageHeader({
+  eyebrow,
+  title,
+  description,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  description: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+      <div>
+        <p className="eyebrow">{eyebrow}</p>
+        <h1 className="page-title mt-2">{title}</h1>
+        <p className="mt-2 max-w-lg text-[13px] leading-relaxed text-ink-muted">{description}</p>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -144,27 +224,35 @@ export function Modal({
   onClose: () => void;
   children: ReactNode;
 }) {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [onClose]);
+
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-end justify-center bg-black/65 p-0 backdrop-blur-sm sm:items-center sm:p-6"
+      className="backdrop-in fixed inset-0 z-[80] flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-6"
       role="dialog"
       aria-modal="true"
       aria-label={title}
       onClick={onClose}
     >
       <div
-        className="fade-up max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-white/10 bg-ink-850 p-6 shadow-card sm:rounded-3xl"
+        className="fade-up max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-t-xl border border-line bg-panel p-6 shadow-modal sm:rounded-xl"
         onClick={(event) => event.stopPropagation()}
       >
-        <div className="mb-5 flex items-center justify-between">
-          <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+        <div className="mb-5 flex items-center justify-between border-b border-line pb-4">
+          <h2 className="text-base font-semibold tracking-[-0.02em]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-slate-300 transition hover:bg-white/10 hover:text-white"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 hover:bg-raise hover:text-ink"
           >
-            ✕
+            <IconX className="h-[18px] w-[18px]" />
           </button>
         </div>
         {children}
@@ -185,12 +273,9 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="card flex flex-col items-center px-6 py-14 text-center">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-accent-500/25 to-violet2/25 text-2xl">
-        ◌
-      </div>
-      <h3 className="text-base font-semibold">{title}</h3>
-      <p className="mt-1 max-w-sm text-sm text-slate-400">{message}</p>
+    <div className="flex flex-col items-center rounded-lg border border-dashed border-line bg-panel/60 px-6 py-14 text-center">
+      <h3 className="text-[15px] font-semibold tracking-[-0.02em]">{title}</h3>
+      <p className="mt-1.5 max-w-sm text-[13px] leading-relaxed text-ink-muted">{message}</p>
       {action ? <div className="mt-5">{action}</div> : null}
     </div>
   );
@@ -198,12 +283,15 @@ export function EmptyState({
 
 export function LoadingGrid({ cards = 4 }: { cards?: number }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Loading">
+    <div
+      className="grid animate-pulse grid-cols-2 divide-x divide-line rounded-lg border border-line bg-panel lg:grid-cols-4"
+      aria-label="Loading"
+    >
       {Array.from({ length: cards }).map((_, index) => (
-        <div key={index} className="card animate-pulse p-5">
-          <div className="h-3 w-24 rounded bg-white/10" />
-          <div className="mt-4 h-8 w-16 rounded bg-white/10" />
-          <div className="mt-3 h-3 w-32 rounded bg-white/5" />
+        <div key={index} className="p-5">
+          <div className="h-3 w-24 rounded bg-raise" />
+          <div className="mt-4 h-8 w-14 rounded bg-raise" />
+          <div className="mt-3 h-3 w-20 rounded bg-raise" />
         </div>
       ))}
     </div>
