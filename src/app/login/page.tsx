@@ -44,30 +44,30 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen w-full flex-col items-center justify-center px-4 py-10">
-      <div className="fade-up w-full max-w-sm">
-        <div className="flex items-center gap-2.5">
+      <div className="fade-up w-full max-w-[360px]">
+        <div className="flex flex-col items-center text-center">
           <span
             aria-hidden
-            className="flex h-8 w-8 items-center justify-center rounded-md bg-accent text-base font-bold tracking-[-0.02em] text-black"
+            className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-accent text-lg font-bold tracking-[-0.02em] text-black"
           >
             F
           </span>
-          <span className="text-base font-semibold tracking-[-0.02em] text-ink">
+          <span className="mt-3 text-sm font-semibold tracking-[-0.02em] text-ink">
             FlowForge
           </span>
         </div>
 
-        <h1 className="mt-8 text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-ink">
+        <h1 className="mt-7 text-center text-xl font-semibold leading-[1.2] tracking-[-0.03em] text-ink">
           Sign in
         </h1>
-        <p className="mt-2 text-[13px] leading-relaxed text-ink-muted">
+        <p className="mt-1.5 text-center text-[13px] leading-relaxed text-ink-muted">
           Team project &amp; task management. Use the demo account below —
           it is pre-filled for you.
         </p>
 
         <form
           onSubmit={onSubmit}
-          className="card mt-6 flex flex-col gap-4 p-5"
+          className="card mt-6 flex flex-col gap-3.5 p-5"
           noValidate
         >
           <div>
@@ -108,7 +108,7 @@ export default function LoginPage() {
             </p>
           )}
 
-          <button type="submit" className="btn-primary w-full py-2.5" disabled={submitting}>
+          <button type="submit" className="btn-primary h-9 w-full" disabled={submitting}>
             {submitting ? "Signing in…" : "Sign in"}
           </button>
 
