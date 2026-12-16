@@ -39,7 +39,7 @@ export default function ActivityPage() {
         description="A record of everything that changed in the workspace, newest first."
       />
 
-      <div className="mt-6">
+      <div className="mt-2 max-w-3xl">
         {entries === null ? (
           <div className="card animate-pulse p-6" aria-label="Loading activity">
             <div className="space-y-4">
@@ -55,14 +55,14 @@ export default function ActivityPage() {
           />
         ) : (
           <section
-            className="overflow-hidden rounded-lg border border-line bg-panel shadow-panel"
+            className="card overflow-hidden"
             aria-label="Activity entries"
           >
             <ul className="divide-y divide-line">
               {entries.map((entry) => (
                 <li
                   key={entry.id}
-                  className="flex items-baseline gap-3 px-5 py-3.5 transition-colors duration-150 hover:bg-raise"
+                  className="flex items-baseline gap-3 px-4 py-3 transition duration-150 hover:bg-raise/60"
                 >
                   <span
                     aria-hidden
