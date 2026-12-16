@@ -125,13 +125,11 @@ export default function BoardPage() {
         title="Board"
         description="Drag a card to move it, click a card for details, or use the arrow buttons on touch devices."
       >
-        <div className="w-full max-w-xs">
-          <label className="label" htmlFor="board-project">
-            Project
-          </label>
+        <div>
+          <label className="sr-only" htmlFor="board-project">Project</label>
           <select
             id="board-project"
-            className="input"
+            className="filter-chip"
             value={projectFilter}
             onChange={(event) => setProjectFilter(event.target.value)}
           >
@@ -146,7 +144,7 @@ export default function BoardPage() {
       </PageHeader>
 
       {tasks === null ? (
-        <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Loading board">
+        <div className="mt-2 grid gap-3 md:grid-cols-2 xl:grid-cols-4" aria-label="Loading board">
           {TASK_STATUSES.map((status) => (
             <div key={status} className="min-h-64 animate-pulse rounded-lg border border-line bg-panel p-4">
               <div className="h-4 w-24 rounded bg-raise" />
@@ -158,7 +156,7 @@ export default function BoardPage() {
           ))}
         </div>
       ) : (
-        <div className="mt-6 grid items-start gap-4 md:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-2 grid items-start gap-3 md:grid-cols-2 xl:grid-cols-4">
           {TASK_STATUSES.map((status) => {
             const columnTasks = visible.filter((task) => task.status === status);
             const statusIndex = TASK_STATUSES.indexOf(status);
@@ -172,35 +170,33 @@ export default function BoardPage() {
                 }}
                 onDragLeave={() => setDragOver((current) => (current === status ? null : current))}
                 onDrop={(event) => handleDrop(event, status)}
-                className={`board-column rounded-lg border p-3 ${
-                  dragOver === status && draggingId !== null
-                    ? "drop-target"
-                    : "border-line bg-panel"
+                className={`board-column rounded-xl border border-line bg-panel/60 p-2 ${
+                  dragOver === status && draggingId !== null ? "drop-target" : ""
                 }`}
               >
-                <header className="flex items-center gap-2 px-1.5 pb-3 pt-1">
+                <header className="flex items-center gap-2 px-2 pb-2.5 pt-1.5">
                   <span
                     className="h-[7px] w-[7px] rounded-full"
                     style={{ backgroundColor: STATUS_DOT[status] }}
                     aria-hidden
                   />
-                  <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-soft">
+                  <h2 className="text-xs font-semibold text-ink-soft">
                     {STATUS_LABELS[status]}
                   </h2>
-                  <span className="text-[13px] tabular-nums text-ink-muted">{columnTasks.length}</span>
+                  <span className="rounded-full bg-raise px-1.5 py-px text-[11px] font-medium tabular-nums text-ink-muted">{columnTasks.length}</span>
                   <button
                     type="button"
                     aria-label={`Add task to ${STATUS_LABELS[status]}`}
-                    className="ml-auto flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 hover:bg-raise hover:text-accent"
+                    className="icon-btn ml-auto"
                     onClick={() => setCreatingIn(status)}
                   >
                     <IconPlus className="h-4 w-4" />
                   </button>
                 </header>
 
-                <div className="flex min-h-28 flex-col gap-2.5">
+                <div className="flex min-h-24 flex-col gap-2">
                   {columnTasks.length === 0 && (
-                    <p className="rounded-md border border-dashed border-line px-4 py-8 text-center text-[13px] text-ink-faint">
+                    <p className="rounded-lg border border-dashed border-line px-4 py-7 text-center text-xs text-ink-faint">
                       Drop tasks here
                     </p>
                   )}
@@ -225,15 +221,15 @@ export default function BoardPage() {
                         onClick={() => {
                           if (Date.now() - lastDragEnd.current > 200) setSelected(task);
                         }}
-                        className={`board-card cursor-grab rounded-md border border-line bg-raise p-3.5 shadow-panel hover:border-[var(--c-hover-border)] active:cursor-grabbing ${
+                        className={`board-card group cursor-grab rounded-lg border border-line bg-panel p-3 shadow-panel hover:border-[var(--c-hover-border)] active:cursor-grabbing ${
                           draggingId === task.id ? "dragging" : ""
                         }`}
                       >
-                        <p className="text-xs font-medium uppercase tracking-[0.06em] text-ink-muted">
+                        <p className="truncate text-[11px] font-medium text-ink-faint">
                           {task.projectName}
                         </p>
-                        <h3 className="mt-1.5 text-sm font-medium leading-snug text-ink">{task.title}</h3>
-                        <div className="mt-3 flex items-center justify-between gap-2 text-xs text-ink-muted">
+                        <h3 className="mt-1 text-[13px] font-medium leading-snug text-ink">{task.title}</h3>
+                        <div className="mt-2.5 flex items-center justify-between gap-2 text-xs text-ink-faint">
                           <span className={`inline-flex items-center gap-1 ${overdue ? "font-medium text-danger" : ""}`}>
                             <IconCalendar className="h-3.5 w-3.5" />
                             {overdue ? "Overdue · " : ""}
@@ -248,11 +244,11 @@ export default function BoardPage() {
                           )}
                         </div>
                         <div
-                          className="mt-3 flex flex-wrap items-center gap-1 border-t border-line pt-2.5"
+                          className="mt-2.5 flex flex-wrap items-center gap-1 border-t border-line pt-2"
                           onClick={(event) => event.stopPropagation()}
                         >
                           <PriorityBadge priority={task.priority} />
-                          <div className="ml-auto flex items-center gap-0.5">
+                          <div className="row-actions ml-auto">
                             <button
                               type="button"
                               aria-label={`Move “${task.title}” to previous column`}
