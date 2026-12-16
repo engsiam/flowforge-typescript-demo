@@ -12,25 +12,25 @@ interface Context {
 /** GET /api/projects/[id] */
 export async function GET(_request: Request, { params }: Context) {
   const { id } = await params;
-  const project = repo.getProject(id);
+  const project = await repo.getProject(id);
   if (!project) return notFound("Project");
-  return ok(withProjectStats(project, repo.listTasks()));
+  return ok(withProjectStats(project, await repo.listTasks()));
 }
 
 /** PATCH /api/projects/[id] — partial update (zod-validated). */
 export async function PATCH(request: Request, { params }: Context) {
   const { id } = await params;
-  if (!repo.getProject(id)) return notFound("Project");
+  if (!(await repo.getProject(id))) return notFound("Project");
   const parsed = await parseBody(request, (value) => updateProjectSchema.parse(value));
   if ("response" in parsed) return parsed.response;
-  const updated = repo.updateProject(id, parsed.value);
+  const updated = await repo.updateProject(id, parsed.value);
   if (!updated) return notFound("Project");
-  return ok(withProjectStats(updated, repo.listTasks()));
+  return ok(withProjectStats(updated, await repo.listTasks()));
 }
 
 /** DELETE /api/projects/[id] — deletes the project and its tasks. */
 export async function DELETE(_request: Request, { params }: Context) {
   const { id } = await params;
-  if (!repo.deleteProject(id)) return notFound("Project");
+  if (!(await repo.deleteProject(id))) return notFound("Project");
   return ok({ id, deleted: true });
 }
