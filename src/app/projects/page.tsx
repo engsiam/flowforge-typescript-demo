@@ -156,7 +156,7 @@ function ProjectsContent() {
         </div>
       </PageHeader>
 
-      <div className="relative mt-6 max-w-sm">
+      <div className="relative max-w-xs">
         <label className="sr-only" htmlFor="project-search">
           Search projects
         </label>
@@ -164,14 +164,14 @@ function ProjectsContent() {
         <input
           id="project-search"
           data-search-input
-          className="input pl-9"
+          className="input h-8 rounded-full pl-8 text-xs"
           placeholder="Search projects"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
       </div>
 
-      <div className="mt-5">
+      <div className="mt-4">
         {projects === null ? (
           <LoadingGrid cards={4} />
         ) : visible.length === 0 ? (
@@ -190,97 +190,59 @@ function ProjectsContent() {
             }
           />
         ) : (
-          <div className="overflow-hidden rounded-lg border border-line bg-panel shadow-panel">
-            <ul className="divide-y divide-line">
-              {visible.map((project) => (
-                <li key={project.id} className="px-5 py-5 transition-colors hover:bg-raise sm:px-6">
-                  <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-                    <div className="min-w-0 max-w-xl">
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-                        <span
-                          aria-hidden
-                          className="h-2 w-2 shrink-0 rounded-[3px]"
-                          style={{ backgroundColor: project.color }}
-                        />
-                        <h2 className="text-[15px] font-semibold leading-snug tracking-[-0.02em]">
-                          {project.name}
-                        </h2>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-raise px-2.5 py-1 text-xs text-ink-muted">
-                          <span
-                            aria-hidden
-                            className="h-[7px] w-[7px] rounded-full"
-                            style={{ backgroundColor: STATUS_DOT[project.status] }}
-                          />
-                          {STATUS_LABEL[project.status]}
-                        </span>
-                      </div>
-                      <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
-                        {project.description || "No description yet."}
-                      </p>
-                    </div>
-                    <div className="w-full shrink-0 sm:w-52">
-                      <div className="flex items-baseline justify-between text-[13px] text-ink-muted">
-                        <span>
-                          {project.doneCount} of {project.taskCount} tasks done
-                        </span>
-                        <span className="text-base font-semibold tabular-nums text-ink">
-                          {project.progress}%
-                        </span>
-                      </div>
-                      <div className="mt-2">
-                        <ProgressBar value={project.progress} />
-                      </div>
-                    </div>
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {visible.map((project) => {
+              const memberIds = new Set<string>([project.ownerId]);
+              for (const task of tasks) {
+                if (task.projectId === project.id && task.assigneeId) memberIds.add(task.assigneeId);
+              }
+              const members = users.filter((user) => memberIds.has(user.id));
+              return (
+                <li key={project.id} className="card group flex flex-col p-4 transition duration-150 hover:border-[var(--c-hover-border)]">
+                  <div className="flex items-start gap-2.5">
+                    <span aria-hidden className="mt-1 h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: project.color }} />
+                    <h2 className="min-w-0 flex-1 text-sm font-semibold leading-snug tracking-[-0.02em]">
+                      <Link href={`/tasks?projectId=${project.id}`} className="transition hover:text-accent">
+                        {project.name}
+                      </Link>
+                    </h2>
+                    <span className="inline-flex h-[22px] shrink-0 items-center gap-1.5 rounded-full border border-line px-2 text-[11px] font-medium text-ink-muted">
+                      <span aria-hidden className="h-[6px] w-[6px] rounded-full" style={{ backgroundColor: STATUS_DOT[project.status] }} />
+                      {STATUS_LABEL[project.status]}
+                    </span>
                   </div>
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
-                    {(() => {
-                      const memberIds = new Set<string>([project.ownerId]);
-                      for (const task of tasks) {
-                        if (task.projectId === project.id && task.assigneeId) {
-                          memberIds.add(task.assigneeId);
-                        }
-                      }
-                      const members = users.filter((user) => memberIds.has(user.id));
-                      return members.length > 0 ? (
-                        <span className="mr-2">
-                          <AvatarStack
-                            people={members.map((user) => ({
-                              name: user.name,
-                              color: user.avatarColor,
-                            }))}
-                            size={24}
-                          />
-                        </span>
-                      ) : null;
-                    })()}
-                    <Link
-                      href={`/tasks?projectId=${project.id}`}
-                      className="inline-flex items-center gap-1 text-[13px] font-medium text-accent hover:underline"
-                    >
+                  <p className="mt-2 line-clamp-2 min-h-[36px] text-[13px] leading-relaxed text-ink-muted">
+                    {project.description || "No description yet."}
+                  </p>
+                  <div className="mt-3 flex items-baseline justify-between text-xs text-ink-faint">
+                    <span className="tabular-nums">{project.doneCount} of {project.taskCount} tasks done</span>
+                    <span className="text-[13px] font-semibold tabular-nums text-ink">{project.progress}%</span>
+                  </div>
+                  <div className="mt-1.5"><ProgressBar value={project.progress} /></div>
+                  <div className="mt-4 flex items-center gap-2 border-t border-line pt-3">
+                    {members.length > 0 && (
+                      <AvatarStack people={members.map((user) => ({ name: user.name, color: user.avatarColor }))} size={22} />
+                    )}
+                    <span className="text-xs tabular-nums text-ink-faint">
+                      {project.taskCount} task{project.taskCount === 1 ? "" : "s"}
+                    </span>
+                    <div className="row-actions ml-auto">
+                      <button type="button" className="rounded-md px-2 py-1 text-xs font-medium text-ink-soft transition hover:bg-raise hover:text-ink" onClick={() => setEditing(project)}>
+                        Edit
+                      </button>
+                      <button type="button" className="rounded-md px-2 py-1 text-xs font-medium text-danger transition hover:bg-danger/10" onClick={() => setDeleting(project)}>
+                        Delete
+                      </button>
+                    </div>
+                    <Link href={`/tasks?projectId=${project.id}`} className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted transition hover:text-accent">
                       View tasks
                       <IconArrowRight className="h-3.5 w-3.5" />
                     </Link>
-                    <span aria-hidden className="text-line">|</span>
-                    <button
-                      type="button"
-                      className="text-[13px] font-medium text-ink-soft hover:text-ink hover:underline"
-                      onClick={() => setEditing(project)}
-                    >
-                      Edit
-                    </button>
-                    <span aria-hidden className="text-line">|</span>
-                    <button
-                      type="button"
-                      className="text-[13px] font-medium text-danger hover:underline"
-                      onClick={() => setDeleting(project)}
-                    >
-                      Delete
-                    </button>
                   </div>
                 </li>
-              ))}
-            </ul>
-          </div>
+              );
+            })}
+          </ul>
         )}
       </div>
 
