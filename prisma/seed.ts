@@ -1,6 +1,7 @@
 import { PrismaClient } from "@prisma/client";
 import {
   seedActivityEntries,
+  seedComments,
   seedAuthUsers,
   seedProjects,
   seedTasks,
@@ -13,7 +14,7 @@ import {
 
 /**
  * Idempotent seed: same demo data as the in-memory fallback
- * (5 users incl. demo login, 4 projects, 16 tasks, 5 activity entries).
+ * (5 users incl. demo login, 4 projects, 16 tasks, 5 comments, 5 activity entries).
  * Every row is upserted by its stable id with `update: {}`, so
  * re-running never duplicates rows and never overwrites edits
  * made in the live app.
@@ -98,14 +99,29 @@ async function main(): Promise<void> {
     });
   }
 
-  const [userCount, projectCount, taskCount, activityCount] = await Promise.all([
+  for (const comment of seedComments()) {
+    await prisma.comment.upsert({
+      where: { id: comment.id },
+      update: {},
+      create: {
+        id: comment.id,
+        taskId: comment.taskId,
+        authorId: comment.authorId,
+        body: comment.body,
+        createdAt: new Date(comment.createdAt),
+      },
+    });
+  }
+
+  const [userCount, projectCount, taskCount, commentCount, activityCount] = await Promise.all([
     prisma.user.count(),
     prisma.project.count(),
     prisma.task.count(),
+    prisma.comment.count(),
     prisma.activity.count(),
   ]);
   console.log(
-    `Seed complete: ${userCount} users, ${projectCount} projects, ${taskCount} tasks, ${activityCount} activity entries.`,
+    `Seed complete: ${userCount} users, ${projectCount} projects, ${taskCount} tasks, ${commentCount} comments, ${activityCount} activity entries.`,
   );
 }
 
