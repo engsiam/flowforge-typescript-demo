@@ -14,6 +14,7 @@ const ACTION_DOT: Record<ActivityAction, string> = {
   "task.updated": "#8A8F98",
   "task.deleted": "#F97066",
   "task.status_changed": "#4CC2FF",
+  "task.commented": "#A78BFA",
 };
 
 export default function ActivityPage() {
