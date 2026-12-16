@@ -1,0 +1,116 @@
+import { PrismaClient } from "@prisma/client";
+import {
+  seedActivityEntries,
+  seedProjects,
+  seedTasks,
+  seedUsers,
+} from "../src/lib/seed-data";
+import {
+  PROJECT_STATUS_TO_DB,
+  TASK_PRIORITY_TO_DB,
+  TASK_STATUS_TO_DB,
+} from "../src/lib/enum-maps";
+
+/**
+ * Idempotent seed: same demo data as the in-memory fallback
+ * (4 users, 4 projects, 16 tasks, 5 activity entries).
+ * Every row is upserted by its stable id with `update: {}`, so
+ * re-running never duplicates rows and never overwrites edits
+ * made in the live app.
+ *
+ * Run with: npm run db:seed   (requires DATABASE_URL)
+ */
+
+const prisma = new PrismaClient();
+
+async function main(): Promise<void> {
+  // Stagger user createdAt so listUsers ordering matches the seed order.
+  const base = Date.now();
+  const users = seedUsers();
+  for (const [index, user] of users.entries()) {
+    const createdAt = new Date(base - (users.length - index) * 60_000);
+    await prisma.user.upsert({
+      where: { id: user.id },
+      update: {},
+      create: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role === "admin" ? "ADMIN" : "MEMBER",
+        avatarColor: user.avatarColor,
+        createdAt,
+      },
+    });
+  }
+
+  for (const project of seedProjects()) {
+    await prisma.project.upsert({
+      where: { id: project.id },
+      update: {},
+      create: {
+        id: project.id,
+        name: project.name,
+        description: project.description,
+        status: PROJECT_STATUS_TO_DB[project.status],
+        color: project.color,
+        ownerId: project.ownerId,
+        createdAt: new Date(project.createdAt),
+        updatedAt: new Date(project.updatedAt),
+      },
+    });
+  }
+
+  for (const task of seedTasks()) {
+    await prisma.task.upsert({
+      where: { id: task.id },
+      update: {},
+      create: {
+        id: task.id,
+        projectId: task.projectId,
+        title: task.title,
+        description: task.description,
+        status: TASK_STATUS_TO_DB[task.status],
+        priority: TASK_PRIORITY_TO_DB[task.priority],
+        assigneeId: task.assigneeId,
+        dueDate: task.dueDate ? new Date(`${task.dueDate}T00:00:00.000Z`) : null,
+        createdAt: new Date(task.createdAt),
+        updatedAt: new Date(task.updatedAt),
+      },
+    });
+  }
+
+  for (const entry of seedActivityEntries()) {
+    await prisma.activity.upsert({
+      where: { id: entry.id },
+      update: {},
+      create: {
+        id: entry.id,
+        action: entry.action,
+        message: entry.message,
+        actorId: entry.actorId,
+        projectId: entry.projectId,
+        taskId: entry.taskId,
+        createdAt: new Date(entry.createdAt),
+      },
+    });
+  }
+
+  const [userCount, projectCount, taskCount, activityCount] = await Promise.all([
+    prisma.user.count(),
+    prisma.project.count(),
+    prisma.task.count(),
+    prisma.activity.count(),
+  ]);
+  console.log(
+    `Seed complete: ${userCount} users, ${projectCount} projects, ${taskCount} tasks, ${activityCount} activity entries.`,
+  );
+}
+
+main()
+  .catch((error: unknown) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(async () => {
+    await prisma.$disconnect();
+  });

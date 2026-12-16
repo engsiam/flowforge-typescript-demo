@@ -1,8 +1,8 @@
 // FlowForge — PostgreSQL schema (Prisma)
 //
-// The live demo runs on the seeded in-memory repository in src/lib/store.ts
-// so it needs zero setup. This schema is the production data model; see the
-// README section "Enabling PostgreSQL" to switch over.
+// Production runs on this schema (Neon) whenever DATABASE_URL is set;
+// see src/lib/prisma-repo.ts. Without DATABASE_URL the app falls back
+// to a seeded in-memory repository for zero-setup local development.
 
 generator client {
   provider = "prisma-client-js"
