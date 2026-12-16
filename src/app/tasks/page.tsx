@@ -22,7 +22,7 @@ import {
   Modal,
   PageHeader,
   PriorityBadge,
-  StatusBadge,
+  STATUS_DOT,
   useToast,
 } from "@/components/ui";
 import { TaskPanel } from "@/components/task-panel";
@@ -262,162 +262,97 @@ function TasksContent() {
         </div>
       </PageHeader>
 
-      <section className="card mt-6 p-4 sm:p-5" aria-label="Task filters">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className="xl:col-span-2">
-            <label className="label" htmlFor="task-search">
-              Search
-            </label>
-            <div className="relative">
-              <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
-              <input
-                id="task-search"
-                data-search-input
-                className="input pl-9"
-                placeholder="Search title or description"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </div>
-          </div>
-          <div>
-            <label className="label" htmlFor="filter-status">
-              Status
-            </label>
-            <select
-              id="filter-status"
-              className="input"
-              value={status}
-              onChange={(event) => setStatus(event.target.value)}
-            >
-              <option value="">All statuses</option>
-              {TASK_STATUSES.map((value) => (
-                <option key={value} value={value}>
-                  {STATUS_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="filter-priority">
-              Priority
-            </label>
-            <select
-              id="filter-priority"
-              className="input"
-              value={priority}
-              onChange={(event) => setPriority(event.target.value)}
-            >
-              <option value="">All priorities</option>
-              {TASK_PRIORITIES.map((value: TaskPriority) => (
-                <option key={value} value={value}>
-                  {PRIORITY_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="filter-project">
-              Project
-            </label>
-            <select
-              id="filter-project"
-              className="input"
-              value={projectId}
-              onChange={(event) => setProjectId(event.target.value)}
-            >
-              <option value="">All projects</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="filter-assignee">
-              Assignee
-            </label>
-            <select
-              id="filter-assignee"
-              className="input"
-              value={assigneeId}
-              onChange={(event) => setAssigneeId(event.target.value)}
-            >
-              <option value="">Anyone</option>
-              {users.map((user) => (
-                <option key={user.id} value={user.id}>
-                  {user.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="sort-by">
-              Sort by
-            </label>
-            <select
-              id="sort-by"
-              className="input"
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value as TaskSortKey)}
-            >
-              <option value="createdAt">Created date</option>
-              <option value="dueDate">Due date</option>
-              <option value="priority">Priority</option>
-              <option value="title">Title</option>
-            </select>
-          </div>
-          <div>
-            <label className="label" htmlFor="sort-dir">
-              Direction
-            </label>
-            <select
-              id="sort-dir"
-              className="input"
-              value={sortDir}
-              onChange={(event) => setSortDir(event.target.value as "asc" | "desc")}
-            >
-              <option value="desc">Descending</option>
-              <option value="asc">Ascending</option>
-            </select>
-          </div>
+      {/* Filter toolbar: inline chips, Linear-style — no boxed form grid. */}
+      <div className="flex flex-wrap items-center gap-2" aria-label="Task filters">
+        <div className="relative min-w-[180px] flex-1 sm:max-w-[240px]">
+          <label className="sr-only" htmlFor="task-search">Search tasks</label>
+          <IconSearch className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-faint" />
+          <input
+            id="task-search"
+            data-search-input
+            className="input h-8 rounded-full pl-8 text-xs"
+            placeholder="Search tasks…"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
         </div>
+        {/* Status as a segmented control — the filter people reach for most. */}
+        <div className="flex items-center gap-0.5 rounded-full border border-line p-0.5" role="group" aria-label="Filter by status">
+          {["", ...TASK_STATUSES].map((value) => (
+            <button
+              key={value || "all"}
+              type="button"
+              aria-pressed={status === value}
+              onClick={() => setStatus(value)}
+              className={`h-7 whitespace-nowrap rounded-full px-2.5 text-xs font-medium transition duration-150 ${
+                status === value ? "bg-raise text-ink" : "text-ink-muted hover:text-ink"
+              }`}
+            >
+              {value ? STATUS_LABELS[value as TaskStatus] : "All"}
+            </button>
+          ))}
+        </div>
+        <label className="sr-only" htmlFor="filter-priority">Priority</label>
+        <select id="filter-priority" className="filter-chip max-w-[128px]" value={priority} onChange={(event) => setPriority(event.target.value)}>
+          <option value="">Priority</option>
+          {TASK_PRIORITIES.map((value: TaskPriority) => (
+            <option key={value} value={value}>{PRIORITY_LABELS[value]}</option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="filter-project">Project</label>
+        <select id="filter-project" className="filter-chip max-w-[168px]" value={projectId} onChange={(event) => setProjectId(event.target.value)}>
+          <option value="">All projects</option>
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>{project.name}</option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="filter-assignee">Assignee</label>
+        <select id="filter-assignee" className="filter-chip max-w-[140px]" value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
+          <option value="">Anyone</option>
+          {users.map((user) => (
+            <option key={user.id} value={user.id}>{user.name}</option>
+          ))}
+        </select>
+        <label className="sr-only" htmlFor="sort-by">Sort by</label>
+        <select id="sort-by" className="filter-chip max-w-[118px]" value={sortBy} onChange={(event) => setSortBy(event.target.value as TaskSortKey)}>
+          <option value="createdAt">Created</option>
+          <option value="dueDate">Due date</option>
+          <option value="priority">Priority</option>
+          <option value="title">Title</option>
+        </select>
+        <button
+          type="button"
+          className="filter-chip"
+          aria-label={`Sort direction: ${sortDir === "desc" ? "descending" : "ascending"}. Activate to toggle.`}
+          onClick={() => setSortDir(sortDir === "desc" ? "asc" : "desc")}
+        >
+          {sortDir === "desc" ? "↓ Desc" : "↑ Asc"}
+        </button>
         {hasFilters && (
           <button
             type="button"
-            className="mt-3 text-[13px] font-medium text-accent hover:underline"
-            onClick={() => {
-              setSearch("");
-              setStatus("");
-              setPriority("");
-              setProjectId("");
-              setAssigneeId("");
-            }}
+            className="text-xs font-medium text-ink-muted transition hover:text-ink"
+            onClick={() => { setSearch(""); setStatus(""); setPriority(""); setProjectId(""); setAssigneeId(""); }}
           >
-            Clear all filters
+            Clear
           </button>
         )}
-      </section>
+      </div>
 
-      <div className="mt-5">
+      <div className="mt-4">
         {tasks === null ? (
-          <div className="card animate-pulse p-6" aria-label="Loading tasks">
-            <div className="h-4 w-40 rounded bg-raise" />
-            <div className="mt-4 space-y-3">
-              {[0, 1, 2, 3].map((index) => (
-                <div key={index} className="h-12 rounded-md bg-raise" />
+          <div className="card animate-pulse p-5" aria-label="Loading tasks">
+            <div className="h-3.5 w-36 rounded bg-raise" />
+            <div className="mt-4 space-y-2">
+              {[0, 1, 2, 3, 4].map((index) => (
+                <div key={index} className="h-10 rounded-md bg-raise" />
               ))}
             </div>
           </div>
         ) : tasks.length === 0 ? (
           <EmptyState
             title={hasFilters ? "No tasks match these filters" : "No tasks yet"}
-            message={
-              hasFilters
-                ? "Loosen a filter or clear them all to see every task."
-                : "Create your first task and assign it to a teammate."
-            }
+            message={hasFilters ? "Loosen a filter or clear them all to see every task." : "Create your first task and assign it to a teammate."}
             action={
               <button type="button" className="btn-primary" onClick={() => setEditing("new")}>
                 <IconPlus className="h-4 w-4" />
@@ -427,171 +362,132 @@ function TasksContent() {
           />
         ) : (
           <>
-            <div className="mb-3 flex flex-wrap items-center gap-3">
-              <p className="text-[13px] text-ink-muted">
+            <div className="mb-2 flex items-center gap-3 px-1">
+              <p className="text-xs text-ink-faint">
                 {tasks.length} task{tasks.length === 1 ? "" : "s"}
                 {hasFilters ? " match the current filters" : " in the workspace"}
               </p>
-              <label className="flex cursor-pointer items-center gap-1.5 text-[13px] text-ink-muted hover:text-ink">
+              <label className="flex cursor-pointer items-center gap-1.5 text-xs text-ink-faint transition hover:text-ink">
                 <input
                   type="checkbox"
-                  className="h-4 w-4 accent-[#B4F224]"
+                  className="h-3.5 w-3.5 accent-[#B4F224]"
                   checked={tasks.length > 0 && selectedIds.size === tasks.length}
-                  onChange={(event) =>
-                    setSelectedIds(
-                      event.target.checked ? new Set(tasks.map((task) => task.id)) : new Set(),
-                    )
-                  }
+                  onChange={(event) => setSelectedIds(event.target.checked ? new Set(tasks.map((task) => task.id)) : new Set())}
                 />
                 Select all
               </label>
             </div>
 
+            {/* Grouped by status, like Linear's issue list. Empty groups hide. */}
+            <div className="flex flex-col gap-5">
+              {TASK_STATUSES.map((groupStatus) => {
+                const groupTasks = tasks.filter((task) => task.status === groupStatus);
+                if (groupTasks.length === 0) return null;
+                return (
+                  <section key={groupStatus} aria-label={`${STATUS_LABELS[groupStatus]} tasks`}>
+                    <header className="mb-1.5 flex items-center gap-2 px-1">
+                      <span aria-hidden className="h-[7px] w-[7px] rounded-full" style={{ backgroundColor: STATUS_DOT[groupStatus] }} />
+                      <h2 className="text-xs font-semibold text-ink-soft">{STATUS_LABELS[groupStatus]}</h2>
+                      <span className="rounded-full bg-raise px-1.5 py-px text-[11px] font-medium tabular-nums text-ink-muted">{groupTasks.length}</span>
+                    </header>
+                    <div className="card overflow-hidden">
+                      <ul className="divide-y divide-line">
+                        {groupTasks.map((task) => {
+                          const overdue = isOverdue(task, todayIso);
+                          const checked = selectedIds.has(task.id);
+                          return (
+                            <li
+                              key={task.id}
+                              onClick={() => setSelected(task)}
+                              className={`group flex cursor-pointer items-center gap-3 px-3.5 py-2.5 transition duration-150 hover:bg-raise/60 ${checked ? "bg-accent-dim" : ""}`}
+                            >
+                              <input
+                                type="checkbox"
+                                aria-label={`Select task “${task.title}”`}
+                                className={`h-3.5 w-3.5 shrink-0 accent-[#B4F224] transition-opacity duration-150 ${checked ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"}`}
+                                checked={checked}
+                                onClick={(event) => event.stopPropagation()}
+                                onChange={() => toggleSelected(task.id)}
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className={`truncate text-[13px] font-medium leading-snug ${task.status === "done" ? "text-ink-faint line-through" : "text-ink"}`}>
+                                  {task.title}
+                                </p>
+                                <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-ink-faint sm:hidden">
+                                  {task.projectName}
+                                  {task.dueDate && <> · {formatDate(task.dueDate)}</>}
+                                </p>
+                              </div>
+                              <span className="hidden max-w-[180px] shrink-0 truncate rounded-full border border-line px-2 py-0.5 text-[11px] text-ink-muted md:block">
+                                {task.projectName}
+                              </span>
+                              <span className={`hidden w-[92px] shrink-0 items-center gap-1 text-xs tabular-nums sm:inline-flex ${overdue ? "font-medium text-danger" : "text-ink-faint"}`}>
+                                <IconCalendar className="h-3.5 w-3.5 shrink-0" />
+                                {overdue ? "Overdue" : formatDate(task.dueDate)}
+                              </span>
+                              <span className="hidden shrink-0 lg:block">
+                                <PriorityBadge priority={task.priority} />
+                              </span>
+                              {task.assigneeName ? (
+                                <Avatar name={task.assigneeName} color={users.find((user) => user.id === task.assigneeId)?.avatarColor} size={22} />
+                              ) : (
+                                <span aria-hidden className="h-[22px] w-[22px] shrink-0 rounded-full border border-dashed border-line" />
+                              )}
+                              {/* Hover actions: status jump, edit, delete. */}
+                              <div className="row-actions shrink-0" onClick={(event) => event.stopPropagation()}>
+                                <label className="sr-only" htmlFor={`status-${task.id}`}>Change status of {task.title}</label>
+                                <select
+                                  id={`status-${task.id}`}
+                                  className="filter-chip h-7 text-[11px]"
+                                  value={task.status}
+                                  onChange={(event) => void handleStatusChange(task, event.target.value as TaskStatus)}
+                                >
+                                  {TASK_STATUSES.map((value) => (
+                                    <option key={value} value={value}>{STATUS_LABELS[value]}</option>
+                                  ))}
+                                </select>
+                                <button type="button" className="rounded-md px-2 py-1 text-xs font-medium text-ink-soft transition hover:bg-raise hover:text-ink" onClick={() => setEditing(task)}>
+                                  Edit
+                                </button>
+                                <button type="button" className="rounded-md px-2 py-1 text-xs font-medium text-danger transition hover:bg-danger/10" onClick={() => setDeleting(task)}>
+                                  Delete
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+
+            {/* Floating bulk bar, appears only with a selection. */}
             {selectedIds.size > 0 && (
-              <div
-                className="fade-up mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-accent/40 bg-accent-dim px-4 py-3"
-                role="region"
-                aria-label="Bulk actions"
-              >
-                <span className="text-[13px] font-medium text-ink">
-                  {selectedIds.size} selected
-                </span>
-                <label className="sr-only" htmlFor="bulk-status">
-                  Set status for selected tasks
-                </label>
+              <div className="fade-up sticky bottom-5 z-40 mx-auto mt-4 flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-line bg-raise py-2 pl-4 pr-2 shadow-modal" role="region" aria-label="Bulk actions">
+                <span className="text-xs font-medium text-ink">{selectedIds.size} selected</span>
+                <label className="sr-only" htmlFor="bulk-status">Set status for selected tasks</label>
                 <select
                   id="bulk-status"
-                  className="input w-auto px-2.5 py-1.5 text-[13px]"
+                  className="filter-chip h-7 bg-panel text-[11px]"
                   value=""
                   disabled={bulkBusy}
-                  onChange={(event) => {
-                    if (event.target.value) {
-                      void bulkSetStatus(event.target.value as TaskStatus);
-                    }
-                  }}
+                  onChange={(event) => { if (event.target.value) void bulkSetStatus(event.target.value as TaskStatus); }}
                 >
                   <option value="">Set status…</option>
                   {TASK_STATUSES.map((value) => (
-                    <option key={value} value={value}>
-                      {STATUS_LABELS[value]}
-                    </option>
+                    <option key={value} value={value}>{STATUS_LABELS[value]}</option>
                   ))}
                 </select>
-                <button
-                  type="button"
-                  className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-danger transition-colors hover:bg-danger/10 disabled:opacity-50"
-                  disabled={bulkBusy}
-                  onClick={() => setBulkDeleting(true)}
-                >
-                  Delete selected
+                <button type="button" className="rounded-full px-2.5 py-1 text-xs font-medium text-danger transition hover:bg-danger/10 disabled:opacity-50" disabled={bulkBusy} onClick={() => setBulkDeleting(true)}>
+                  Delete
                 </button>
-                <button
-                  type="button"
-                  className="ml-auto text-[13px] font-medium text-ink-muted hover:text-ink"
-                  onClick={() => setSelectedIds(new Set())}
-                >
+                <button type="button" className="rounded-full px-2.5 py-1 text-xs font-medium text-ink-muted transition hover:text-ink" onClick={() => setSelectedIds(new Set())}>
                   Clear
                 </button>
               </div>
             )}
-            <div className="overflow-hidden rounded-lg border border-line bg-panel shadow-panel">
-              <ul className="divide-y divide-line">
-                {tasks.map((task) => {
-                  const overdue = isOverdue(task, todayIso);
-                  return (
-                    <li
-                      key={task.id}
-                      onClick={() => setSelected(task)}
-                      className="cursor-pointer px-5 py-4 transition-colors duration-150 hover:bg-raise"
-                    >
-                      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
-                        <input
-                          type="checkbox"
-                          aria-label={`Select task “${task.title}”`}
-                          className="mt-1 h-4 w-4 shrink-0 accent-[#B4F224]"
-                          checked={selectedIds.has(task.id)}
-                          onClick={(event) => event.stopPropagation()}
-                          onChange={() => toggleSelected(task.id)}
-                        />
-                        <div className="min-w-0 flex-1 basis-64">
-                          <p
-                            className={`text-[15px] font-medium leading-snug ${
-                              task.status === "done" ? "text-ink-muted line-through" : "text-ink"
-                            }`}
-                          >
-                            {task.title}
-                          </p>
-                          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-muted">
-                            <span>{task.projectName}</span>
-                            <span aria-hidden className="text-line">|</span>
-                            <span
-                              className={`inline-flex items-center gap-1 ${overdue ? "font-medium text-danger" : ""}`}
-                            >
-                              <IconCalendar className="h-3.5 w-3.5" />
-                              {overdue ? "Overdue · " : "Due "}
-                              {formatDate(task.dueDate)}
-                            </span>
-                            {task.assigneeName && (
-                              <>
-                                <span aria-hidden className="text-line">|</span>
-                                <span className="inline-flex items-center gap-1.5">
-                                  <Avatar
-                                    name={task.assigneeName}
-                                    color={users.find((user) => user.id === task.assigneeId)?.avatarColor}
-                                    size={18}
-                                  />
-                                  {task.assigneeName}
-                                </span>
-                              </>
-                            )}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-4 pt-0.5">
-                          <PriorityBadge priority={task.priority} />
-                          <StatusBadge status={task.status} />
-                        </div>
-                      </div>
-                      <div
-                        className="mt-3 flex flex-wrap items-center gap-2"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <label className="sr-only" htmlFor={`status-${task.id}`}>
-                          Change status of {task.title}
-                        </label>
-                        <select
-                          id={`status-${task.id}`}
-                          className="input w-auto px-2.5 py-1.5 text-[13px]"
-                          value={task.status}
-                          onChange={(event) =>
-                            void handleStatusChange(task, event.target.value as TaskStatus)
-                          }
-                        >
-                          {TASK_STATUSES.map((value) => (
-                            <option key={value} value={value}>
-                              {STATUS_LABELS[value]}
-                            </option>
-                          ))}
-                        </select>
-                        <button
-                          type="button"
-                          className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-ink-soft transition-colors hover:bg-raise hover:text-ink"
-                          onClick={() => setEditing(task)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded-md px-2.5 py-1.5 text-[13px] font-medium text-danger transition-colors hover:bg-danger/10"
-                          onClick={() => setDeleting(task)}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
           </>
         )}
       </div>
