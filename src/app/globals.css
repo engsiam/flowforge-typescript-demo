@@ -2,37 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * FlowForge design language — Linear-inspired, adapted.
+ * Layered near-black surfaces, hairline borders (white at ~7%),
+ * 13px UI text with tight tracking, one lime accent used sparingly.
+ * Tokens are RGB triplets so Tailwind alpha modifiers keep working.
+ */
 :root {
   color-scheme: dark;
-  /* Dark palette (default): near-black monochrome, one lime accent. */
-  --c-canvas: 8 9 10;
-  --c-panel: 14 15 17;
-  --c-raise: 22 23 27;
-  --c-line: 33 34 40;
+  --c-canvas: 8 9 10;          /* app background */
+  --c-sidebar: 11 12 14;       /* a breath lighter than canvas */
+  --c-panel: 16 17 20;         /* cards / raised surfaces */
+  --c-raise: 27 28 33;         /* hover + nested surfaces */
+  --c-line: 255 255 255;       /* always used at low alpha = hairline */
   --c-ink: 247 248 248;
-  --c-ink-soft: 208 211 216;
+  --c-ink-soft: 203 206 213;
   --c-ink-muted: 138 143 152;
   --c-ink-faint: 98 102 109;
   --c-danger: 249 112 102;
-  --c-hover-border: #2e3038;
-  --c-scrollbar: #212228;
+  --c-hover-border: rgba(255, 255, 255, 0.14);
+  --c-scrollbar: #26272e;
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 16px 48px -12px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
-/* Light palette: warm paper surfaces, same lime accent. Lime is kept for
-   fills; accent *text* darkens below so links stay readable on white. */
+/* Light theme: warm paper, same structure and lime accent.
+   Hairlines flip to black at low alpha; accent *text* darkens for contrast. */
 [data-theme="light"] {
   color-scheme: light;
-  --c-canvas: 246 247 244;
+  --c-canvas: 247 247 245;
+  --c-sidebar: 242 242 239;
   --c-panel: 255 255 255;
-  --c-raise: 238 240 234;
-  --c-line: 222 226 216;
-  --c-ink: 17 19 24;
-  --c-ink-soft: 52 57 67;
-  --c-ink-muted: 98 102 109;
-  --c-ink-faint: 138 143 152;
-  --c-danger: 217 45 32;
-  --c-hover-border: #c9cec0;
-  --c-scrollbar: #d5d9cd;
+  --c-raise: 238 238 234;
+  --c-line: 20 22 26;
+  --c-ink: 23 24 28;
+  --c-ink-soft: 58 62 70;
+  --c-ink-muted: 104 108 116;
+  --c-ink-faint: 148 152 160;
+  --c-danger: 214 44 32;
+  --c-hover-border: rgba(20, 22, 26, 0.18);
+  --c-scrollbar: #d8d8d2;
+  --shadow-card: 0 1px 2px rgba(20, 22, 26, 0.05), 0 1px 3px rgba(20, 22, 26, 0.04);
+  --shadow-pop: 0 16px 48px -12px rgba(20, 22, 26, 0.18), 0 2px 8px rgba(20, 22, 26, 0.08);
 }
 [data-theme="light"] .text-accent {
   color: #4d7c0f;
@@ -43,9 +54,11 @@ html {
 }
 
 body {
-  @apply bg-canvas font-sans text-ink antialiased;
+  @apply bg-canvas font-sans text-[13px] text-ink antialiased;
   min-height: 100vh;
-  font-feature-settings: "cv11", "ss01";
+  letter-spacing: -0.01em;
+  font-feature-settings: "cv11", "ss01", "tnum" 0;
+  text-rendering: optimizeLegibility;
 }
 
 ::selection {
@@ -58,53 +71,75 @@ body {
   scrollbar-width: thin;
   scrollbar-color: var(--c-scrollbar) transparent;
 }
-*::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-*::-webkit-scrollbar-thumb {
-  background: var(--c-scrollbar);
-  border-radius: 8px;
-}
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--c-scrollbar); border-radius: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
 
 @layer components {
+  /* Hairline border: white/black at 7% — the core Linear surface cue. */
+  .hairline { border-color: rgb(var(--c-line) / 0.07); }
   .card {
-    @apply rounded-lg border border-line bg-panel shadow-panel;
+    @apply rounded-xl border bg-panel;
+    border-color: rgb(var(--c-line) / 0.07);
+    box-shadow: var(--shadow-card);
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-accent px-3.5 py-2 text-[13px] font-semibold text-black transition-colors duration-150 hover:bg-[#C6F751] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-accent px-3 text-[13px] font-medium text-black transition duration-150 hover:bg-[#C6F751] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 1px 2px rgba(0, 0, 0, 0.3);
   }
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-panel px-3.5 py-2 text-[13px] font-medium text-ink-soft transition-colors duration-150 hover:bg-raise hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-md border bg-transparent px-3 text-[13px] font-medium text-ink-soft transition duration-150 hover:bg-raise hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 disabled:cursor-not-allowed disabled:opacity-50;
+    border-color: rgb(var(--c-line) / 0.09);
   }
   .btn-danger {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-panel px-3.5 py-2 text-[13px] font-medium text-danger transition-colors duration-150 hover:border-danger/40 hover:bg-danger/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40;
+    @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-md border bg-transparent px-3 text-[13px] font-medium text-danger transition duration-150 hover:bg-danger/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40;
+    border-color: rgb(var(--c-line) / 0.09);
+  }
+  .icon-btn {
+    @apply inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition duration-150 hover:bg-raise hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40;
   }
   .input {
-    @apply w-full rounded-md border border-line bg-raise px-3 py-2 text-[13px] text-ink outline-none transition-colors duration-150 placeholder:text-ink-faint hover:border-[var(--c-hover-border)] focus:border-accent/60 focus:ring-2 focus:ring-accent/20;
+    @apply h-9 w-full rounded-md border bg-panel px-3 text-[13px] text-ink outline-none transition duration-150 placeholder:text-ink-faint focus:ring-2 focus:ring-accent/25;
+    border-color: rgb(var(--c-line) / 0.10);
+  }
+  .input:hover { border-color: var(--c-hover-border); }
+  .input:focus { border-color: rgba(180, 242, 36, 0.55); }
+  textarea.input { @apply h-auto py-2.5 leading-relaxed; }
+  select.input { @apply cursor-pointer pr-8; }
+  /* Compact filter chip: a select that reads as a pill, not a form field. */
+  .filter-chip {
+    @apply h-8 w-auto cursor-pointer rounded-full border bg-transparent pl-3 pr-7 text-xs font-medium text-ink-soft outline-none transition duration-150 hover:bg-raise hover:text-ink focus:ring-2 focus:ring-accent/25;
+    border-color: rgb(var(--c-line) / 0.10);
   }
   .label {
-    @apply mb-1.5 block text-[13px] font-medium text-ink-soft;
+    @apply mb-1.5 block text-xs font-medium text-ink-muted;
   }
   .eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-faint;
+    @apply text-xs font-medium text-ink-faint;
   }
   .page-title {
-    @apply text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-ink;
+    @apply text-[22px] font-semibold leading-[1.2] tracking-[-0.03em] text-ink;
   }
   .kbd {
-    @apply inline-flex min-w-[20px] items-center justify-center rounded border border-line bg-raise px-1 py-0.5 font-sans text-[10px] font-medium leading-none text-ink-muted;
+    @apply inline-flex min-w-[18px] items-center justify-center rounded border px-1 py-px font-sans text-[10px] font-medium leading-[1.4] text-ink-muted;
+    border-color: rgb(var(--c-line) / 0.10);
+    background: rgb(var(--c-line) / 0.04);
+  }
+  /* Row actions stay hidden until hover/focus — dense lists stay quiet. */
+  .row-actions {
+    @apply flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100;
+  }
+  /* Touch has no hover — actions must stay reachable there. */
+  @media (pointer: coarse) {
+    .row-actions { opacity: 1; }
   }
 }
 
 @keyframes toast-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.toast-in { animation: toast-in 0.18s ease-out both; }
+.toast-in { animation: toast-in 0.2s cubic-bezier(0.21, 1.02, 0.73, 1) both; }
 
 @keyframes fade-up {
   from { opacity: 0; transform: translateY(4px); }
@@ -112,19 +147,17 @@ body {
 }
 .fade-up { animation: fade-up 0.25s ease-out; }
 
-/* Command palette: quick fade/drop from the top, Linear-style. */
 @keyframes palette-in {
   from { opacity: 0; transform: translateY(-6px) scale(0.99); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 .palette-in { animation: palette-in 0.15s ease-out both; }
 
-/* Task slide-over: slides in from the right edge. */
 @keyframes panel-in {
   from { transform: translateX(100%); }
   to { transform: translateX(0); }
 }
-.panel-in { animation: panel-in 0.2s cubic-bezier(0.32, 0.72, 0, 1) both; }
+.panel-in { animation: panel-in 0.22s cubic-bezier(0.32, 0.72, 0, 1) both; }
 
 @keyframes backdrop-in {
   from { opacity: 0; }
@@ -132,19 +165,16 @@ body {
 }
 .backdrop-in { animation: backdrop-in 0.15s ease-out both; }
 
-/* Horizontal navs scroll without showing a scrollbar. */
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 
-
-/* Board drag polish: the lifted card tilts slightly with a deep shadow,
-   the source slot fades, and columns highlight as drop targets. */
+/* Board drag: lifted card tilts with a deep shadow, source fades,
+   drop column gets a lime hairline + faint tint. */
 .board-card {
-  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease,
-    border-color 0.15s ease;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease, border-color 0.15s ease;
 }
 .board-card.dragging {
-  opacity: 0.45;
+  opacity: 0.4;
   transform: rotate(2deg) scale(1.02);
   box-shadow: 0 18px 40px -12px rgba(0, 0, 0, 0.55);
   cursor: grabbing;
@@ -153,7 +183,7 @@ body {
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 .board-column.drop-target {
-  border-color: rgba(180, 242, 36, 0.55);
-  background-color: rgba(180, 242, 36, 0.06);
-  box-shadow: inset 0 0 0 1px rgba(180, 242, 36, 0.25);
+  border-color: rgba(180, 242, 36, 0.5);
+  background-color: rgba(180, 242, 36, 0.05);
+  box-shadow: inset 0 0 0 1px rgba(180, 242, 36, 0.2);
 }

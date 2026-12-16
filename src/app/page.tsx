@@ -32,10 +32,10 @@ function Tile({
   children: ReactNode;
 }) {
   return (
-    <section className={`card flex flex-col p-5 ${className}`} aria-label={title}>
+    <section className={`card flex flex-col p-4 ${className}`} aria-label={title}>
       <div className="flex items-baseline justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold tracking-[-0.02em] text-ink">{title}</h2>
+          <h2 className="text-[13px] font-semibold tracking-[-0.02em] text-ink">{title}</h2>
           {hint && <p className="mt-0.5 text-xs text-ink-faint">{hint}</p>}
         </div>
         {action}
@@ -65,14 +65,14 @@ function Donut({ stats }: { stats: DashboardStats }) {
 
   return (
     <div className="mt-5 flex flex-1 flex-col items-center justify-center gap-6">
-      <div className="relative h-40 w-40 shrink-0">
+      <div className="relative h-36 w-36 shrink-0">
         <svg
           viewBox="0 0 160 160"
           className="h-full w-full -rotate-90"
           role="img"
           aria-label="Tasks by status chart"
         >
-          <circle cx="80" cy="80" r={radius} fill="none" stroke="rgb(var(--c-line))" strokeWidth="13" />
+          <circle cx="80" cy="80" r={radius} fill="none" stroke="rgb(var(--c-line) / 0.09)" strokeWidth="11" />
           {TASK_STATUSES.map((status) => {
             const value = stats.tasksByStatus[status];
             const length = (value / total) * circumference;
@@ -84,7 +84,7 @@ function Donut({ stats }: { stats: DashboardStats }) {
                 r={radius}
                 fill="none"
                 stroke={STATUS_DOT[status]}
-                strokeWidth="13"
+                strokeWidth="11"
                 strokeDasharray={`${Math.max(0, length - 2)} ${circumference}`}
                 strokeDashoffset={-offset}
               />
@@ -94,7 +94,7 @@ function Donut({ stats }: { stats: DashboardStats }) {
           })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[34px] font-semibold leading-none tracking-[-0.02em] tabular-nums">
+          <span className="text-[30px] font-semibold leading-none tracking-[-0.03em] tabular-nums">
             {stats.completionRate}%
           </span>
           <span className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
@@ -158,7 +158,7 @@ function CreatedSparkline({ tasks }: { tasks: TaskView[] }) {
 
   return (
     <div className="mt-4 flex flex-1 flex-col justify-end">
-      <p className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums">
+      <p className="text-[24px] font-semibold leading-none tracking-[-0.03em] tabular-nums">
         {total}
         <span className="ml-2 text-[13px] font-normal text-ink-faint">created</span>
       </p>
@@ -367,13 +367,13 @@ export default function DashboardPage() {
         </div>
       </PageHeader>
 
-      <div className="mt-6">
+      <div className="mt-2">
         {error ? (
           <EmptyState title="Could not load the overview" message={error} />
         ) : !stats ? (
           <LoadingGrid />
         ) : (
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-12">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-12">
             <Tile
               title="Completion"
               hint={`Across all ${stats.totalProjects} projects`}
@@ -385,12 +385,12 @@ export default function DashboardPage() {
             {figures.map((figure) => (
               <section
                 key={figure.label}
-                className="card p-5 lg:col-span-2"
+                className="card p-4 lg:col-span-2"
                 aria-label={figure.label}
               >
-                <p className="text-[13px] text-ink-muted">{figure.label}</p>
+                <p className="text-xs font-medium text-ink-muted">{figure.label}</p>
                 <p
-                  className={`mt-2 text-[34px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${
+                  className={`mt-2.5 text-[28px] font-semibold leading-none tracking-[-0.03em] tabular-nums ${
                     figure.alert ? "text-danger" : "text-ink"
                   }`}
                 >
