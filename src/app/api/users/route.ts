@@ -4,6 +4,6 @@ import { ok } from "@/lib/http";
 export const dynamic = "force-dynamic";
 
 /** GET /api/users — team members (for assignee pickers). */
-export function GET() {
-  return ok(repo.listUsers());
+export async function GET() {
+  return ok(await repo.listUsers());
 }
