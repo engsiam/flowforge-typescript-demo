@@ -1,31 +1,37 @@
 import type { Config } from "tailwindcss";
 
+/**
+ * FlowForge UI v3 — dark-first, near-black monochrome with one electric
+ * lime accent. Flat surfaces, 1px borders, no gradients or glow.
+ */
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
+        canvas: "#08090A",
+        panel: "#0E0F11",
+        raise: "#16171B",
+        line: "#212228",
         ink: {
-          950: "#070d1a",
-          900: "#0b1220",
-          850: "#0f1930",
-          800: "#13203c",
-          700: "#1b2c50",
-          600: "#273d6b",
+          DEFAULT: "#F7F8F8",
+          soft: "#D0D3D8",
+          muted: "#8A8F98",
+          faint: "#62666D",
         },
         accent: {
-          300: "#5eead4",
-          400: "#2dd4bf",
-          500: "#14b8a6",
+          DEFAULT: "#B4F224",
+          // Lime at 8% — the only tinted fill in the system.
+          dim: "rgba(180, 242, 36, 0.08)",
         },
-        violet2: "#8b5cf6",
+        danger: "#F97066",
       },
       fontFamily: {
-        sans: ["Inter", "ui-sans-system", "system-ui", "Segoe UI", "Roboto", "sans-serif"],
+        sans: ["var(--font-inter)", "ui-sans-system", "system-ui", "Segoe UI", "Roboto", "sans-serif"],
       },
       boxShadow: {
-        card: "0 18px 45px -18px rgba(0,0,0,0.65)",
-        glow: "0 0 0 1px rgba(45,212,191,0.25), 0 12px 40px -12px rgba(45,212,191,0.45)",
+        panel: "0 1px 2px rgba(0,0,0,0.4)",
+        modal: "0 24px 64px -16px rgba(0,0,0,0.7), 0 2px 8px rgba(0,0,0,0.5)",
       },
     },
   },

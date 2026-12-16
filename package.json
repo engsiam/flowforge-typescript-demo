@@ -1,1 +1,47 @@
-{"author":"Md. Shohrab Hossain <shohrab.hossain36@gmail.com>","dependencies":{"@prisma/client":"^6.19.0","next":"^15.5.9","react":"^19.2.1","react-dom":"^19.2.1","zod":"^3.25.76"},"description":"FlowForge — Team Project & Task Management. Full-stack TypeScript demo built by Md. Shohrab Hossain, INFINISOFT TECHNOLOGY.","devDependencies":{"@types/node":"^22.19.1","@types/react":"^19.2.7","@types/react-dom":"^19.2.3","autoprefixer":"^10.4.22","postcss":"^8.5.6","prisma":"^6.19.0","tailwindcss":"^3.4.18","typescript":"^5.9.3","vitest":"^3.2.4"},"engines":{"node":">=20"},"name":"flowforge-typescript-demo","private":true,"scripts":{"build":"next build","db:generate":"prisma generate","db:migrate":"prisma migrate dev","db:push":"prisma db push","db:studio":"prisma studio","dev":"next dev","lint":"next lint","start":"next start","test":"vitest run","test:watch":"vitest","typecheck":"tsc --noEmit"},"version":"1.0.0"}
+{
+  "author": "Md. Shohrab Hossain <shohrab.hossain36@gmail.com>",
+  "dependencies": {
+    "@prisma/client": "^6.19.0",
+    "next": "^15.5.9",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "zod": "^3.25.76"
+  },
+  "description": "FlowForge \u2014 Team Project & Task Management. Full-stack TypeScript demo built by Md. Shohrab Hossain, INFINISOFT TECHNOLOGY.",
+  "devDependencies": {
+    "@types/node": "^22.19.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "autoprefixer": "^10.4.22",
+    "postcss": "^8.5.6",
+    "prisma": "^6.19.0",
+    "tailwindcss": "^3.4.18",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "name": "flowforge-typescript-demo",
+  "private": true,
+  "scripts": {
+    "build": "prisma generate && next build",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:push": "prisma db push",
+    "db:studio": "prisma studio",
+    "dev": "next dev",
+    "lint": "next lint",
+    "start": "next start",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:dev": "prisma migrate dev",
+    "db:seed": "prisma db seed"
+  },
+  "version": "1.0.0",
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  }
+}

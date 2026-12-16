@@ -33,8 +33,11 @@ kanban board, live dashboard analytics and a full activity audit trail — built
 - **Kanban board** — four status columns, HTML5 drag-and-drop with optimistic updates, arrow
   buttons for touch devices, per-column quick-add, project filter.
 - **Activity log** — every create/update/delete/status move recorded server-side with timestamps.
-- **Premium responsive UI** — dark-navy design system, gradient accents, sidebar on desktop,
-  top navigation on mobile, loading skeletons, empty states and toast feedback on every action.
+- **Modern dark UI** — near-black monochrome surfaces with one lime accent, bento-grid
+  dashboard with sparkline, collapsible sidebar, Cmd+K command palette, slide-over task
+  panel, loading skeletons, empty states and toast feedback on every action.
+- **Real persistence** — PostgreSQL via Prisma in production (Neon); seeded in-memory
+  fallback for zero-setup local development.
 
 ## Tech stack
 
@@ -44,7 +47,7 @@ kanban board, live dashboard analytics and a full activity audit trail — built
 | Frontend | **React 19 + Next.js 15 (App Router)**, Tailwind CSS |
 | Backend | **Node.js REST API** via Next.js route handlers |
 | Validation | **zod** schemas shared by client forms and server endpoints |
-| Database | **PostgreSQL schema via Prisma** (`prisma/schema.prisma`); seeded in-memory repository for the zero-setup live demo |
+| Database | **PostgreSQL via Prisma** in production (Neon); seeded in-memory fallback when `DATABASE_URL` is unset |
 | Tests | **vitest** unit tests for filtering/sorting, stats, overdue logic and zod schemas |
 | Tooling | npm scripts for dev/build/typecheck/test, Git |
 
@@ -71,10 +74,14 @@ src/
     types.ts                 Shared domain types (client + server contract)
     schemas.ts               zod request/query schemas + inferred input types
     logic.ts                 Pure business logic (filter/sort/stats) — unit-tested
-    store.ts                 Repository interface + seeded in-memory implementation
+    store.ts                 Repository interface + in-memory fallback + selection
+    prisma-repo.ts           PostgreSQL repository (Prisma), used when DATABASE_URL is set
+    seed-data.ts             Demo seed data shared by fallback and prisma/seed.ts
     http.ts                  Uniform JSON responses and error envelope
     client.ts                Typed fetch wrapper for the REST API
 prisma/schema.prisma         PostgreSQL data model (User/Project/Task/Activity)
+prisma/migrations/           SQL migrations (applied with prisma migrate deploy)
+prisma/seed.ts               Idempotent demo seed (4 users, 4 projects, 16 tasks)
 tests/                       vitest suites (logic + schemas)
 ```
 
@@ -84,9 +91,10 @@ Design decisions worth noting:
   client *and* the Node API, so request/response shapes cannot drift.
 - **Pure logic, tested.** Filtering, sorting, progress, overdue and stats live in `logic.ts`
   with no I/O, covered by unit tests.
-- **Repository pattern.** API routes depend on a `Repository` interface. The demo ships a seeded
-  in-memory implementation (instant start, realistic data); production swaps in Prisma/PostgreSQL
-  without touching the routes or UI.
+- **Repository pattern.** API routes depend on one async `Repository` interface with two
+  implementations: `PrismaRepository` (PostgreSQL, selected automatically when `DATABASE_URL`
+  is set — production on Neon) and a seeded in-memory fallback for zero-setup local dev and
+  tests. Routes, validation, logic and UI are identical either way.
 - **Honest errors.** Every failure returns a uniform envelope with proper HTTP status codes:
   `400` malformed JSON, `404` not found, `422` validation with per-field issues.
 
@@ -128,8 +136,9 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-No database or environment variables are needed — the app boots with realistic seeded data
-(4 projects, 16 tasks, 4 team members) through the in-memory repository.
+No database or environment variables are needed locally — without `DATABASE_URL` the app
+boots with realistic seeded data (4 projects, 16 tasks, 4 team members) through the
+in-memory repository. Set `DATABASE_URL` and the same app runs on PostgreSQL.
 
 ### Scripts
 
@@ -140,31 +149,40 @@ npm start           # run the production build
 npm run typecheck   # tsc --noEmit (strict)
 npm test            # vitest unit tests
 npm run test:watch  # vitest in watch mode
+npm run db:generate # generate the Prisma client
+npm run db:migrate  # apply migrations (prisma migrate deploy)
+npm run db:seed     # idempotent demo seed
 ```
 
-## Enabling PostgreSQL
+## PostgreSQL in production (Neon)
 
-The production data model is ready in [`prisma/schema.prisma`](prisma/schema.prisma)
-(`User`, `Project`, `Task`, `Activity` with enums, indexes and cascade rules).
+Production persistence is wired, not aspirational: when `DATABASE_URL` is set, every API
+route reads and writes PostgreSQL through Prisma (`src/lib/prisma-repo.ts`), including
+activity logging inside the same transaction as each mutation. Without `DATABASE_URL`,
+the seeded in-memory fallback serves local development and tests.
 
-1. Create a PostgreSQL database (local Docker, Neon, Supabase, Railway, …).
-2. Copy `.env.example` to `.env` and set your connection string:
+To run against a real database (Neon free tier works well):
+
+1. Create a PostgreSQL database (Neon, Supabase, Railway, local Docker, …).
+2. Set `DATABASE_URL` (see `.env.example`). On Vercel/serverless use Neon's **pooled**
+   connection string with Prisma's pooling parameters:
 
    ```bash
-   DATABASE_URL="postgresql://postgres:postgres@localhost:5432/flowforge?schema=public"
+   DATABASE_URL="postgresql://user:password@host.neon.tech/flowforge?sslmode=require&pgbouncer=true&connection_limit=1"
    ```
 
-3. Generate the client and create the tables:
+3. Apply the migration and seed the demo data:
 
    ```bash
-   npm run db:generate
-   npm run db:migrate -- --name init
+   npm run db:migrate   # prisma migrate deploy — creates tables from prisma/migrations/
+   npm run db:seed      # idempotent: 4 users, 4 projects, 16 tasks, activity entries
    ```
 
-4. Implement the `Repository` interface from `src/lib/store.ts` with Prisma calls
-   (e.g. `prisma.project.findMany({ include: { tasks: true } })`) and export that instance
-   instead of `InMemoryRepository`. API routes, validation, logic and the entire UI stay
-   unchanged — that is the point of the repository boundary.
+4. Deploy. The build script runs `prisma generate && next build`, so the Prisma client is
+   generated on Vercel even though `.npmrc` skips install scripts.
+
+The seed is safe to re-run: rows are upserted by stable id with no overwrite, so edits made
+in the live app survive reseeding.
 
 ## Testing
 
@@ -179,6 +197,8 @@ Suites cover the core logic an employer cares about:
   dashboard aggregation incl. empty-data safety.
 - `tests/schemas.test.ts` — zod create/update/query schemas: defaults, rejections for invalid
   enums, colors, dates, empty updates and unknown filter values.
+- `tests/repository.test.ts` — repository selection (PostgreSQL when `DATABASE_URL` is set,
+  in-memory otherwise) and in-memory CRUD with its activity trail.
 
 ## Author
 
