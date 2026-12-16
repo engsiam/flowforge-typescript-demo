@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { api } from "@/lib/client";
+import type { User } from "@/lib/types";
 import { Avatar, ToastProvider } from "./ui";
 import { CommandPalette } from "./command-palette";
 import {
@@ -13,6 +15,7 @@ import {
   IconColumns,
   IconDashboard,
   IconFolder,
+  IconLogout,
   IconSearch,
 } from "./icons";
 
@@ -76,6 +79,8 @@ function SearchButton({
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -83,6 +88,31 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setCollapsed(window.localStorage.getItem(COLLAPSED_KEY) === "1");
   }, []);
+
+  // Who is signed in? Drives the sidebar identity + sign-out button.
+  // Re-checked on navigation so login/logout reflect immediately.
+  useEffect(() => {
+    if (pathname === "/login") return;
+    let cancelled = false;
+    api
+      .get<User>("/api/auth/me")
+      .then((user) => {
+        if (!cancelled) setCurrentUser(user);
+      })
+      .catch(() => {
+        if (!cancelled) setCurrentUser(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pathname]);
+
+  async function signOut() {
+    await api.post("/api/auth/logout", {}).catch(() => undefined);
+    setCurrentUser(null);
+    router.replace("/login");
+    router.refresh();
+  }
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -104,6 +134,11 @@ export function Shell({ children }: { children: ReactNode }) {
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
+
+  // The login page stands alone, without sidebar/topbar chrome.
+  if (pathname === "/login") {
+    return <ToastProvider>{children}</ToastProvider>;
+  }
 
   return (
     <ToastProvider>
@@ -187,17 +222,36 @@ export function Shell({ children }: { children: ReactNode }) {
               className={`border-t border-line pt-4 ${collapsed ? "flex justify-center" : "px-1"}`}
             >
               {collapsed ? (
-                <Avatar name="Md. Shohrab Hossain" size={30} />
+                <button
+                  type="button"
+                  onClick={signOut}
+                  title="Sign out"
+                  aria-label="Sign out"
+                  className="flex h-9 w-9 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 hover:bg-raise hover:text-ink"
+                >
+                  <IconLogout className="h-[17px] w-[17px]" />
+                </button>
               ) : (
                 <>
                   <div className="flex items-center gap-2.5">
-                    <Avatar name="Md. Shohrab Hossain" size={30} />
-                    <div className="min-w-0 leading-tight">
+                    <Avatar name={currentUser?.name ?? "Md. Shohrab Hossain"} size={30} />
+                    <div className="min-w-0 flex-1 leading-tight">
                       <p className="truncate text-[13px] font-medium text-ink">
-                        Md. Shohrab Hossain
+                        {currentUser?.name ?? "Md. Shohrab Hossain"}
                       </p>
-                      <p className="truncate text-xs text-ink-faint">INFINISOFT TECHNOLOGY</p>
+                      <p className="truncate text-xs text-ink-faint">
+                        {currentUser?.email ?? "INFINISOFT TECHNOLOGY"}
+                      </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={signOut}
+                      title="Sign out"
+                      aria-label="Sign out"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors duration-150 hover:bg-raise hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+                    >
+                      <IconLogout className="h-4 w-4" />
+                    </button>
                   </div>
                   <p className="mt-3 flex flex-col gap-1 text-xs text-ink-faint">
                     <a
@@ -242,6 +296,15 @@ export function Shell({ children }: { children: ReactNode }) {
                 <IconSearch className="h-3.5 w-3.5" />
                 Search
                 <span className="kbd">⌘K</span>
+              </button>
+              <button
+                type="button"
+                onClick={signOut}
+                title="Sign out"
+                aria-label="Sign out"
+                className="flex items-center rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-ink-faint transition-colors duration-150 hover:bg-raise hover:text-ink"
+              >
+                <IconLogout className="h-3.5 w-3.5" />
               </button>
             </div>
             <nav className="no-scrollbar mt-3 flex gap-1 overflow-x-auto pb-0.5" aria-label="Primary">

@@ -101,3 +101,10 @@ export const IconChevronsRight = base(
 export const IconEnter = base(
   <path d="M20 5v6a2 2 0 0 1-2 2H6M10 9l-4 4 4 4" />,
 );
+
+export const IconLogout = base(
+  <>
+    <path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3" />
+    <path d="m16 17 5-5-5-5M21 12H9" />
+  </>,
+);
