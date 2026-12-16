@@ -1,20 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { api, formatDate } from "@/lib/client";
 import { isOverdue, STATUS_LABELS } from "@/lib/logic";
 import type { CreateTaskInput } from "@/lib/schemas";
 import type { ProjectWithStats, TaskStatus, TaskView, User } from "@/lib/types";
 import { TASK_STATUSES } from "@/lib/types";
 import { TaskForm } from "@/components/task-form";
-import { Avatar, Modal, PriorityBadge, useToast } from "@/components/ui";
-
-const COLUMN_ACCENT: Record<TaskStatus, string> = {
-  todo: "#94a3b8",
-  in_progress: "#38bdf8",
-  in_review: "#a78bfa",
-  done: "#34d399",
-};
+import { Avatar, Modal, PageHeader, PriorityBadge, STATUS_DOT, useToast } from "@/components/ui";
+import { TaskPanel } from "@/components/task-panel";
+import { IconArrowLeft, IconArrowRight, IconCalendar, IconPlus } from "@/components/icons";
 
 export default function BoardPage() {
   const toast = useToast();
@@ -25,7 +20,11 @@ export default function BoardPage() {
   const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
   const [creatingIn, setCreatingIn] = useState<TaskStatus | null>(null);
   const [editing, setEditing] = useState<TaskView | null>(null);
+  const [selected, setSelected] = useState<TaskView | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // A drag ends with dragend; the click that can follow it must not open
+  // the slide-over, so remember when the last drag finished.
+  const lastDragEnd = useRef(0);
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
@@ -60,7 +59,8 @@ export default function BoardPage() {
       (current ?? []).map((item) => (item.id === task.id ? { ...item, status: nextStatus } : item)),
     );
     try {
-      await api.patch<TaskView>(`/api/tasks/${task.id}`, { status: nextStatus });
+      const updated = await api.patch<TaskView>(`/api/tasks/${task.id}`, { status: nextStatus });
+      if (selected?.id === updated.id) setSelected(updated);
       toast("success", `“${task.title}” → ${STATUS_LABELS[nextStatus]}`);
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "Could not move task");
@@ -80,7 +80,8 @@ export default function BoardPage() {
     setSubmitting(true);
     try {
       if (editing) {
-        await api.patch<TaskView>(`/api/tasks/${editing.id}`, input);
+        const updated = await api.patch<TaskView>(`/api/tasks/${editing.id}`, input);
+        if (selected?.id === updated.id) setSelected(updated);
         toast("success", `Task “${input.title}” updated`);
       } else {
         await api.post<TaskView>("/api/tasks", input);
@@ -100,6 +101,7 @@ export default function BoardPage() {
     if (!window.confirm(`Delete task “${task.title}”?`)) return;
     try {
       await api.delete(`/api/tasks/${task.id}`);
+      if (selected?.id === task.id) setSelected(null);
       toast("success", `Task “${task.title}” deleted`);
       await load();
     } catch (err) {
@@ -107,23 +109,16 @@ export default function BoardPage() {
     }
   }
 
-  const userColor = (id: string | null) =>
-    users.find((user) => user.id === id)?.avatarColor ?? "#64748b";
-
   return (
     <div className="fade-up">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent-300">Kanban</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Board</h1>
-          <p className="mt-2 max-w-xl text-sm text-slate-400">
-            Drag a card to another column (or use the arrow buttons on touch devices) — the move is
-            saved instantly through <code className="rounded bg-white/10 px-1.5 py-0.5 text-xs text-accent-300">PATCH /api/tasks/[id]</code>.
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="Kanban"
+        title="Board"
+        description="Drag a card to move it, click a card for details, or use the arrow buttons on touch devices."
+      >
         <div className="w-full max-w-xs">
           <label className="label" htmlFor="board-project">
-            Filter by project
+            Project
           </label>
           <select
             id="board-project"
@@ -139,16 +134,16 @@ export default function BoardPage() {
             ))}
           </select>
         </div>
-      </div>
+      </PageHeader>
 
       {tasks === null ? (
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4" aria-label="Loading board">
           {TASK_STATUSES.map((status) => (
-            <div key={status} className="card min-h-64 animate-pulse p-4">
-              <div className="h-4 w-24 rounded bg-white/10" />
+            <div key={status} className="min-h-64 animate-pulse rounded-lg border border-line bg-panel p-4">
+              <div className="h-4 w-24 rounded bg-raise" />
               <div className="mt-4 space-y-3">
-                <div className="h-24 rounded-2xl bg-white/5" />
-                <div className="h-24 rounded-2xl bg-white/5" />
+                <div className="h-24 rounded-md bg-raise" />
+                <div className="h-24 rounded-md bg-raise" />
               </div>
             </div>
           ))}
@@ -168,33 +163,35 @@ export default function BoardPage() {
                 }}
                 onDragLeave={() => setDragOver((current) => (current === status ? null : current))}
                 onDrop={(event) => handleDrop(event, status)}
-                className={`rounded-3xl border p-3.5 transition ${
+                className={`rounded-lg border p-3 transition-colors duration-150 ${
                   dragOver === status
-                    ? "border-accent-400/60 bg-accent-500/10"
-                    : "border-white/10 bg-ink-950/40"
+                    ? "border-accent/40 bg-accent-dim"
+                    : "border-line bg-panel"
                 }`}
               >
-                <header className="flex items-center gap-2 px-1.5 pb-3">
+                <header className="flex items-center gap-2 px-1.5 pb-3 pt-1">
                   <span
-                    className="h-2.5 w-2.5 rounded-full"
-                    style={{ backgroundColor: COLUMN_ACCENT[status] }}
+                    className="h-[7px] w-[7px] rounded-full"
+                    style={{ backgroundColor: STATUS_DOT[status] }}
                     aria-hidden
                   />
-                  <h2 className="text-sm font-bold uppercase tracking-wider">{STATUS_LABELS[status]}</h2>
-                  <span className="badge bg-white/10 text-slate-300">{columnTasks.length}</span>
+                  <h2 className="text-[13px] font-semibold uppercase tracking-[0.08em] text-ink-soft">
+                    {STATUS_LABELS[status]}
+                  </h2>
+                  <span className="text-[13px] tabular-nums text-ink-muted">{columnTasks.length}</span>
                   <button
                     type="button"
                     aria-label={`Add task to ${STATUS_LABELS[status]}`}
-                    className="ml-auto flex h-7 w-7 items-center justify-center rounded-full bg-white/5 text-base text-slate-300 transition hover:bg-accent-500 hover:text-white"
+                    className="ml-auto flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 hover:bg-raise hover:text-accent"
                     onClick={() => setCreatingIn(status)}
                   >
-                    +
+                    <IconPlus className="h-4 w-4" />
                   </button>
                 </header>
 
-                <div className="flex min-h-28 flex-col gap-3">
+                <div className="flex min-h-28 flex-col gap-2.5">
                   {columnTasks.length === 0 && (
-                    <p className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-[13px] text-slate-500">
+                    <p className="rounded-md border border-dashed border-line px-4 py-8 text-center text-[13px] text-ink-faint">
                       Drop tasks here
                     </p>
                   )}
@@ -208,67 +205,77 @@ export default function BoardPage() {
                           event.dataTransfer.setData("text/plain", task.id);
                           event.dataTransfer.effectAllowed = "move";
                         }}
-                        className="card cursor-grab p-4 transition hover:border-accent-400/40 active:cursor-grabbing"
+                        onDragEnd={() => {
+                          lastDragEnd.current = Date.now();
+                        }}
+                        onClick={() => {
+                          if (Date.now() - lastDragEnd.current > 200) setSelected(task);
+                        }}
+                        className="cursor-grab rounded-md border border-line bg-raise p-3.5 shadow-panel transition-colors duration-150 hover:border-[#2E3038] active:cursor-grabbing"
                       >
-                        <div className="flex items-start justify-between gap-2">
-                          <span
-                            className="badge max-w-[70%] truncate text-white"
-                            style={{ backgroundColor: `${task.projectColor}33`, color: task.projectColor }}
-                            title={task.projectName}
-                          >
-                            {task.projectName}
-                          </span>
-                          <PriorityBadge priority={task.priority} />
-                        </div>
-                        <h3 className="mt-2.5 text-sm font-semibold leading-snug">{task.title}</h3>
-                        <div className="mt-3 flex items-center justify-between text-xs text-slate-400">
-                          <span className={overdue ? "font-semibold text-rose-300" : ""}>
+                        <p className="text-xs font-medium uppercase tracking-[0.06em] text-ink-muted">
+                          {task.projectName}
+                        </p>
+                        <h3 className="mt-1.5 text-sm font-medium leading-snug text-ink">{task.title}</h3>
+                        <div className="mt-3 flex items-center justify-between gap-2 text-xs text-ink-muted">
+                          <span className={`inline-flex items-center gap-1 ${overdue ? "font-medium text-danger" : ""}`}>
+                            <IconCalendar className="h-3.5 w-3.5" />
                             {overdue ? "Overdue · " : ""}
                             {formatDate(task.dueDate)}
                           </span>
                           {task.assigneeName && (
-                            <Avatar name={task.assigneeName} color={userColor(task.assigneeId)} size={24} />
+                            <Avatar
+                              name={task.assigneeName}
+                              color={users.find((user) => user.id === task.assigneeId)?.avatarColor}
+                              size={22}
+                            />
                           )}
                         </div>
-                        <div className="mt-3 flex items-center gap-1.5 border-t border-white/5 pt-3">
-                          <button
-                            type="button"
-                            aria-label={`Move “${task.title}” to previous column`}
-                            disabled={statusIndex === 0}
-                            onClick={() => {
-                              const previous = TASK_STATUSES[statusIndex - 1];
-                              if (previous) void moveTask(task, previous);
-                            }}
-                            className="flex h-7 w-8 items-center justify-center rounded-lg bg-white/5 text-slate-300 transition hover:bg-white/10 disabled:opacity-30"
-                          >
-                            ←
-                          </button>
-                          <button
-                            type="button"
-                            aria-label={`Move “${task.title}” to next column`}
-                            disabled={statusIndex === TASK_STATUSES.length - 1}
-                            onClick={() => {
-                              const next = TASK_STATUSES[statusIndex + 1];
-                              if (next) void moveTask(task, next);
-                            }}
-                            className="flex h-7 w-8 items-center justify-center rounded-lg bg-white/5 text-slate-300 transition hover:bg-white/10 disabled:opacity-30"
-                          >
-                            →
-                          </button>
-                          <button
-                            type="button"
-                            className="ml-auto rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-300 transition hover:bg-white/10"
-                            onClick={() => setEditing(task)}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-300 transition hover:bg-rose-500/15"
-                            onClick={() => void handleDelete(task)}
-                          >
-                            Delete
-                          </button>
+                        <div
+                          className="mt-3 flex flex-wrap items-center gap-1 border-t border-line pt-2.5"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <PriorityBadge priority={task.priority} />
+                          <div className="ml-auto flex items-center gap-0.5">
+                            <button
+                              type="button"
+                              aria-label={`Move “${task.title}” to previous column`}
+                              disabled={statusIndex === 0}
+                              onClick={() => {
+                                const previous = TASK_STATUSES[statusIndex - 1];
+                                if (previous) void moveTask(task, previous);
+                              }}
+                              className="flex h-6 w-6 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 hover:bg-panel hover:text-ink disabled:opacity-30"
+                            >
+                              <IconArrowLeft className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Move “${task.title}” to next column`}
+                              disabled={statusIndex === TASK_STATUSES.length - 1}
+                              onClick={() => {
+                                const next = TASK_STATUSES[statusIndex + 1];
+                                if (next) void moveTask(task, next);
+                              }}
+                              className="flex h-6 w-6 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 hover:bg-panel hover:text-ink disabled:opacity-30"
+                            >
+                              <IconArrowRight className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              className="rounded-md px-1.5 py-1.5 text-xs font-medium text-ink-soft transition-colors duration-150 hover:bg-panel hover:text-ink"
+                              onClick={() => setEditing(task)}
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              className="rounded-md px-1.5 py-1.5 text-xs font-medium text-danger transition-colors duration-150 hover:bg-danger/10"
+                              onClick={() => void handleDelete(task)}
+                            >
+                              Delete
+                            </button>
+                          </div>
                         </div>
                       </article>
                     );
@@ -278,6 +285,17 @@ export default function BoardPage() {
             );
           })}
         </div>
+      )}
+
+      {selected !== null && (
+        <TaskPanel
+          task={selected}
+          users={users}
+          onClose={() => setSelected(null)}
+          onStatusChange={(task, status) => void moveTask(task, status)}
+          onEdit={(task) => setEditing(task)}
+          onDelete={(task) => void handleDelete(task)}
+        />
       )}
 
       {(creatingIn !== null || editing !== null) && (
