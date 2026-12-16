@@ -1,19 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { api, timeAgo } from "@/lib/client";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { api, formatDate, timeAgo } from "@/lib/client";
 import { STATUS_LABELS } from "@/lib/logic";
-import type { DashboardStats, TaskStatus } from "@/lib/types";
+import type { DashboardStats, TaskView, User } from "@/lib/types";
 import { TASK_STATUSES } from "@/lib/types";
-import { EmptyState, LoadingGrid, ProgressBar, useToast } from "@/components/ui";
+import {
+  Avatar,
+  AvatarStack,
+  EmptyState,
+  LoadingGrid,
+  PageHeader,
+  ProgressBar,
+  STATUS_DOT,
+  useToast,
+} from "@/components/ui";
+import { IconArrowRight } from "@/components/icons";
 
-const STATUS_COLORS: Record<TaskStatus, string> = {
-  todo: "#94a3b8",
-  in_progress: "#38bdf8",
-  in_review: "#a78bfa",
-  done: "#34d399",
-};
+function Tile({
+  title,
+  hint,
+  action,
+  className = "",
+  children,
+}: {
+  title: string;
+  hint?: string;
+  action?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`card flex flex-col p-5 ${className}`} aria-label={title}>
+      <div className="flex items-baseline justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold tracking-[-0.02em] text-ink">{title}</h2>
+          {hint && <p className="mt-0.5 text-xs text-ink-faint">{hint}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function TileLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink-muted transition-colors duration-150 hover:text-accent"
+    >
+      {children}
+      <IconArrowRight className="h-3.5 w-3.5" />
+    </Link>
+  );
+}
 
 function Donut({ stats }: { stats: DashboardStats }) {
   const total = Math.max(1, stats.totalTasks);
@@ -22,10 +64,15 @@ function Donut({ stats }: { stats: DashboardStats }) {
   let offset = 0;
 
   return (
-    <div className="flex flex-col items-center gap-5 sm:flex-row sm:gap-7">
+    <div className="mt-5 flex flex-1 flex-col items-center justify-center gap-6">
       <div className="relative h-40 w-40 shrink-0">
-        <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" role="img" aria-label="Tasks by status chart">
-          <circle cx="80" cy="80" r={radius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="16" />
+        <svg
+          viewBox="0 0 160 160"
+          className="h-full w-full -rotate-90"
+          role="img"
+          aria-label="Tasks by status chart"
+        >
+          <circle cx="80" cy="80" r={radius} fill="none" stroke="#212228" strokeWidth="13" />
           {TASK_STATUSES.map((status) => {
             const value = stats.tasksByStatus[status];
             const length = (value / total) * circumference;
@@ -36,11 +83,10 @@ function Donut({ stats }: { stats: DashboardStats }) {
                 cy="80"
                 r={radius}
                 fill="none"
-                stroke={STATUS_COLORS[status]}
-                strokeWidth="16"
+                stroke={STATUS_DOT[status]}
+                strokeWidth="13"
                 strokeDasharray={`${Math.max(0, length - 2)} ${circumference}`}
                 strokeDashoffset={-offset}
-                strokeLinecap="round"
               />
             );
             offset += length;
@@ -48,16 +94,25 @@ function Donut({ stats }: { stats: DashboardStats }) {
           })}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-3xl font-extrabold tracking-tight">{stats.completionRate}%</span>
-          <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">complete</span>
+          <span className="text-[34px] font-semibold leading-none tracking-[-0.02em] tabular-nums">
+            {stats.completionRate}%
+          </span>
+          <span className="mt-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-ink-faint">
+            complete
+          </span>
         </div>
       </div>
-      <ul className="w-full flex-1 space-y-2.5">
+      <ul className="w-full divide-y divide-line">
         {TASK_STATUSES.map((status) => (
-          <li key={status} className="flex items-center gap-2.5 text-sm">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[status] }} />
-            <span className="flex-1 text-slate-300">{STATUS_LABELS[status]}</span>
-            <span className="font-bold">{stats.tasksByStatus[status]}</span>
+          <li key={status} className="flex items-center gap-2.5 py-2.5 text-[13px]">
+            <span
+              className="h-[7px] w-[7px] rounded-full"
+              style={{ backgroundColor: STATUS_DOT[status] }}
+            />
+            <span className="flex-1 text-ink-muted">{STATUS_LABELS[status]}</span>
+            <span className="font-medium tabular-nums text-ink">
+              {stats.tasksByStatus[status]}
+            </span>
           </li>
         ))}
       </ul>
@@ -65,135 +120,327 @@ function Donut({ stats }: { stats: DashboardStats }) {
   );
 }
 
+/** Tasks created per day over the last 14 days, as a lime sparkline. */
+function CreatedSparkline({ tasks }: { tasks: TaskView[] }) {
+  const days = useMemo(() => {
+    const buckets = Array.from({ length: 14 }, (_, index) => {
+      const date = new Date();
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() - (13 - index));
+      return { date, count: 0 };
+    });
+    for (const task of tasks) {
+      const created = new Date(task.createdAt);
+      created.setHours(0, 0, 0, 0);
+      const bucket = buckets.find((entry) => entry.date.getTime() === created.getTime());
+      if (bucket) bucket.count += 1;
+    }
+    return buckets;
+  }, [tasks]);
+
+  const max = Math.max(...days.map((day) => day.count));
+  const min = Math.min(...days.map((day) => day.count));
+  const total = days.reduce((sum, day) => sum + day.count, 0);
+
+  const width = 320;
+  const height = 88;
+  const pad = 4;
+  const points = days.map((day, index) => {
+    const x = pad + (index / (days.length - 1)) * (width - pad * 2);
+    const y =
+      max === 0
+        ? height - pad
+        : height - pad - (day.count / max) * (height - pad * 2);
+    return { x, y };
+  });
+  const line = points.map((point) => `${point.x},${point.y}`).join(" ");
+  const area = `${pad},${height} ${line} ${width - pad},${height}`;
+
+  return (
+    <div className="mt-4 flex flex-1 flex-col justify-end">
+      <p className="text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums">
+        {total}
+        <span className="ml-2 text-[13px] font-normal text-ink-faint">created</span>
+      </p>
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className="mt-4 w-full"
+        role="img"
+        aria-label={`Tasks created per day, last 14 days. Peak ${max} in one day.`}
+        preserveAspectRatio="none"
+      >
+        <polygon points={area} fill="#B4F224" fillOpacity="0.08" />
+        <polyline
+          points={line}
+          fill="none"
+          stroke="#B4F224"
+          strokeWidth="2"
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <div className="mt-2 flex justify-between text-[11px] tabular-nums text-ink-faint">
+        <span>
+          {days[0]!.date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+        </span>
+        <span>
+          min {min} · max {max} / day
+        </span>
+        <span>today</span>
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardPage() {
   const toast = useToast();
   const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [tasks, setTasks] = useState<TaskView[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api
-      .get<DashboardStats>("/api/stats")
-      .then(setStats)
+    Promise.all([
+      api.get<DashboardStats>("/api/stats"),
+      api.get<TaskView[]>("/api/tasks"),
+      api.get<User[]>("/api/users"),
+    ])
+      .then(([statsData, taskList, userList]) => {
+        setStats(statsData);
+        setTasks(taskList);
+        setUsers(userList);
+      })
       .catch((err: Error) => {
         setError(err.message);
         toast("error", err.message);
       });
   }, [toast]);
 
-  const cards = stats
+  const today = new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  const figures = stats
     ? [
-        { label: "Active projects", value: stats.activeProjects, hint: `${stats.totalProjects} total`, icon: "▤" },
-        { label: "Total tasks", value: stats.totalTasks, hint: `${stats.tasksByStatus.done} done`, icon: "✓" },
-        { label: "Due this week", value: stats.dueThisWeek, hint: "next 7 days", icon: "◷" },
-        { label: "Overdue", value: stats.overdueTasks, hint: stats.overdueTasks ? "needs attention" : "all on track", icon: "!" },
+        {
+          label: "Active projects",
+          value: stats.activeProjects,
+          hint: `${stats.totalProjects} in total`,
+        },
+        {
+          label: "Open tasks",
+          value: stats.totalTasks - stats.tasksByStatus.done,
+          hint: `${stats.tasksByStatus.done} completed`,
+        },
+        { label: "Due this week", value: stats.dueThisWeek, hint: "Next seven days" },
+        {
+          label: "Overdue",
+          value: stats.overdueTasks,
+          hint: stats.overdueTasks ? "Needs attention" : "Nothing overdue",
+          alert: stats.overdueTasks > 0,
+        },
       ]
     : [];
 
+  const dueSoon = tasks
+    .filter((task) => task.status !== "done" && task.dueDate !== null)
+    .sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""))
+    .slice(0, 5);
+
+  const team = users.map((user) => ({
+    user,
+    openCount: tasks.filter((task) => task.assigneeId === user.id && task.status !== "done")
+      .length,
+  }));
+
   return (
     <div className="fade-up">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent-300">Workspace overview</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            Good day, Shohrab <span aria-hidden>👋</span>
-          </h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-slate-400">
-            Every number below is computed live by the Node.js REST API (
-            <code className="rounded bg-white/10 px-1.5 py-0.5 text-xs text-accent-300">GET /api/stats</code>
-            ) from real project and task data — create or move a task and watch it change.
-          </p>
-        </div>
+      <PageHeader
+        eyebrow={today}
+        title="Overview"
+        description="Where every project stands today, and what needs attention first."
+      >
         <div className="flex gap-2">
           <Link href="/projects" className="btn-ghost">
-            View projects
+            Projects
           </Link>
           <Link href="/board" className="btn-primary">
-            Open board →
+            Open board
+            <IconArrowRight className="h-4 w-4" />
           </Link>
         </div>
-      </div>
+      </PageHeader>
 
-      <div className="mt-7">
+      <div className="mt-6">
         {error ? (
-          <EmptyState title="Could not load dashboard" message={error} />
+          <EmptyState title="Could not load the overview" message={error} />
         ) : !stats ? (
           <LoadingGrid />
         ) : (
-          <>
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {cards.map((card) => (
-                <article key={card.label} className="card p-5 transition hover:border-accent-400/30">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">{card.label}</p>
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-accent-500/25 to-violet2/25 text-sm font-bold text-accent-300">
-                      {card.icon}
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-12">
+            <Tile
+              title="Completion"
+              hint={`Across all ${stats.totalProjects} projects`}
+              className="col-span-2 lg:col-span-4 lg:row-span-2"
+            >
+              <Donut stats={stats} />
+            </Tile>
+
+            {figures.map((figure) => (
+              <section
+                key={figure.label}
+                className="card p-5 lg:col-span-2"
+                aria-label={figure.label}
+              >
+                <p className="text-[13px] text-ink-muted">{figure.label}</p>
+                <p
+                  className={`mt-2 text-[34px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${
+                    figure.alert ? "text-danger" : "text-ink"
+                  }`}
+                >
+                  {figure.value}
+                </p>
+                <p className="mt-2 text-xs text-ink-faint">{figure.hint}</p>
+              </section>
+            ))}
+
+            <Tile
+              title="Task creation"
+              hint="Last 14 days"
+              className="col-span-2 lg:col-span-4"
+            >
+              <CreatedSparkline tasks={tasks} />
+            </Tile>
+
+            <Tile
+              title="Team"
+              hint={`${users.length} members`}
+              className="col-span-2 lg:col-span-4"
+              action={
+                <AvatarStack
+                  people={users.map((user) => ({ name: user.name, color: user.avatarColor }))}
+                />
+              }
+            >
+              <ul className="mt-3 divide-y divide-line">
+                {team.map(({ user, openCount }) => (
+                  <li key={user.id} className="flex items-center gap-2.5 py-2 text-[13px]">
+                    <Avatar name={user.name} color={user.avatarColor} size={24} />
+                    <span className="min-w-0 flex-1 truncate text-ink-soft">{user.name}</span>
+                    <span className="shrink-0 tabular-nums text-ink-faint">
+                      {openCount} open
                     </span>
-                  </div>
-                  <p className="mt-3 text-4xl font-extrabold tracking-tight">{card.value}</p>
-                  <p className="mt-1 text-[13px] text-slate-400">{card.hint}</p>
-                </article>
-              ))}
-            </div>
+                  </li>
+                ))}
+              </ul>
+            </Tile>
 
-            <div className="mt-4 grid gap-4 lg:grid-cols-5">
-              <section className="card p-6 lg:col-span-2" aria-label="Tasks by status">
-                <h2 className="text-base font-bold">Tasks by status</h2>
-                <p className="mb-5 mt-0.5 text-[13px] text-slate-400">Live distribution across the workspace</p>
-                <Donut stats={stats} />
-              </section>
+            <Tile
+              title="Project progress"
+              hint="Share of tasks completed"
+              className="col-span-2 lg:col-span-7"
+              action={<TileLink href="/projects">All projects</TileLink>}
+            >
+              <ul className="divide-y divide-line">
+                {stats.projectProgress.map((project) => (
+                  <li key={project.id} className="py-3.5">
+                    <div className="mb-2 flex items-baseline justify-between gap-3 text-[13px]">
+                      <span className="flex min-w-0 items-center gap-2 font-medium text-ink">
+                        <span
+                          aria-hidden
+                          className="h-[7px] w-[7px] shrink-0 rounded-full"
+                          style={{ backgroundColor: project.color }}
+                        />
+                        <span className="truncate">{project.name}</span>
+                      </span>
+                      <span className="shrink-0 tabular-nums text-ink-faint">
+                        {project.doneCount} of {project.taskCount} ·{" "}
+                        <span className="font-medium text-ink">{project.progress}%</span>
+                      </span>
+                    </div>
+                    <ProgressBar value={project.progress} />
+                  </li>
+                ))}
+              </ul>
+            </Tile>
 
-              <section className="card p-6 lg:col-span-3" aria-label="Project progress">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="text-base font-bold">Project progress</h2>
-                    <p className="mt-0.5 text-[13px] text-slate-400">Completion per project, from task status</p>
-                  </div>
-                  <Link href="/projects" className="text-[13px] font-semibold text-accent-300 hover:underline">
-                    Manage →
-                  </Link>
-                </div>
-                <ul className="mt-5 space-y-5">
-                  {stats.projectProgress.map((project) => (
-                    <li key={project.id}>
-                      <div className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
-                        <span className="flex min-w-0 items-center gap-2 font-medium">
-                          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: project.color }} />
-                          <span className="truncate">{project.name}</span>
-                        </span>
-                        <span className="shrink-0 text-slate-400">
-                          {project.doneCount}/{project.taskCount} ·{" "}
-                          <span className="font-bold text-slate-100">{project.progress}%</span>
-                        </span>
-                      </div>
-                      <ProgressBar value={project.progress} color={project.color} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            </div>
-
-            <section className="card mt-4 p-6" aria-label="Recent activity">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold">Recent activity</h2>
-                <Link href="/activity" className="text-[13px] font-semibold text-accent-300 hover:underline">
-                  Full log →
-                </Link>
-              </div>
-              {stats.recentActivity.length === 0 ? (
-                <p className="mt-4 text-sm text-slate-400">No activity yet — create a project or task to get started.</p>
+            <Tile
+              title="Due soon"
+              hint="Next open deadlines"
+              className="col-span-2 lg:col-span-5"
+              action={<TileLink href="/tasks">All tasks</TileLink>}
+            >
+              {dueSoon.length === 0 ? (
+                <p className="mt-4 text-[13px] text-ink-muted">
+                  No open tasks with a due date.
+                </p>
               ) : (
-                <ul className="mt-4 divide-y divide-white/5">
+                <ul className="divide-y divide-line">
+                  {dueSoon.map((task) => {
+                    const overdue = (task.dueDate ?? "") < todayIso;
+                    return (
+                      <li key={task.id}>
+                        <Link
+                          href={`/tasks?task=${task.id}`}
+                          className="-mx-2 flex items-center gap-2.5 rounded-md px-2 py-2.5 text-[13px] transition-colors duration-150 hover:bg-raise"
+                        >
+                          <span
+                            aria-hidden
+                            className="h-[7px] w-[7px] shrink-0 rounded-full"
+                            style={{ backgroundColor: STATUS_DOT[task.status] }}
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-ink-soft">{task.title}</span>
+                            <span className="block truncate text-xs text-ink-faint">
+                              {task.projectName}
+                            </span>
+                          </span>
+                          <span
+                            className={`shrink-0 tabular-nums ${
+                              overdue ? "font-medium text-danger" : "text-ink-faint"
+                            }`}
+                          >
+                            {overdue ? "Overdue · " : ""}
+                            {formatDate(task.dueDate)}
+                          </span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </Tile>
+
+            <Tile
+              title="Recent activity"
+              className="col-span-2 lg:col-span-12"
+              action={<TileLink href="/activity">Full log</TileLink>}
+            >
+              {stats.recentActivity.length === 0 ? (
+                <p className="mt-4 text-[13px] text-ink-muted">
+                  Nothing yet. Create a project or a task and it will appear here.
+                </p>
+              ) : (
+                <ul className="mt-1 grid gap-x-8 sm:grid-cols-2">
                   {stats.recentActivity.map((entry) => (
-                    <li key={entry.id} className="flex items-start gap-3 py-3 text-sm">
-                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent-400" />
-                      <span className="flex-1 text-slate-300">{entry.message}</span>
-                      <span className="shrink-0 text-xs text-slate-500">{timeAgo(entry.createdAt)}</span>
+                    <li
+                      key={entry.id}
+                      className="flex items-baseline gap-3 border-b border-line py-2.5 text-[13px] last:border-b-0 sm:[&:nth-last-child(2)]:border-b-0"
+                    >
+                      <span className="flex-1 leading-snug text-ink-muted">{entry.message}</span>
+                      <span className="shrink-0 text-xs tabular-nums text-ink-faint">
+                        {timeAgo(entry.createdAt)}
+                      </span>
                     </li>
                   ))}
                 </ul>
               )}
-            </section>
-          </>
+            </Tile>
+          </div>
         )}
       </div>
     </div>
