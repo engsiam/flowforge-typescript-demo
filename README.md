@@ -36,6 +36,10 @@ kanban board, live dashboard analytics and a full activity audit trail — built
 - **Modern dark UI** — near-black monochrome surfaces with one lime accent, bento-grid
   dashboard with sparkline, collapsible sidebar, Cmd+K command palette, slide-over task
   panel, loading skeletons, empty states and toast feedback on every action.
+- **Credentials login** — `/login` with a pre-filled demo account
+  (`demo@flowforge.app` / `demo1234`), scrypt-hashed passwords, signed JWT session in an
+  httpOnly cookie, middleware protecting every page and API route (401 JSON for API calls),
+  sign-out in the sidebar.
 - **Real persistence** — PostgreSQL via Prisma in production (Neon); seeded in-memory
   fallback for zero-setup local development.
 
@@ -48,7 +52,8 @@ kanban board, live dashboard analytics and a full activity audit trail — built
 | Backend | **Node.js REST API** via Next.js route handlers |
 | Validation | **zod** schemas shared by client forms and server endpoints |
 | Database | **PostgreSQL via Prisma** in production (Neon); seeded in-memory fallback when `DATABASE_URL` is unset |
-| Tests | **vitest** unit tests for filtering/sorting, stats, overdue logic and zod schemas |
+| Auth | **scrypt** password hashing (Node built-in) + **jose** JWT session cookie, middleware route protection |
+| Tests | **vitest** unit tests for filtering/sorting, stats, overdue logic, zod schemas and auth |
 | Tooling | npm scripts for dev/build/typecheck/test, Git |
 
 ## Architecture
@@ -57,6 +62,7 @@ kanban board, live dashboard analytics and a full activity audit trail — built
 src/
   app/
     page.tsx                 Dashboard (client component, fetches /api/stats)
+    login/page.tsx           Sign-in page (demo credentials pre-filled)
     projects/page.tsx        Projects CRUD UI
     tasks/page.tsx           Tasks CRUD + search/filter/sort UI
     board/page.tsx           Kanban board (drag & drop)
@@ -69,6 +75,10 @@ src/
       stats/route.ts             GET dashboard aggregates
       activity/route.ts          GET activity log
       users/route.ts             GET team members
+      auth/login/route.ts        POST credentials sign-in (sets session cookie)
+      auth/logout/route.ts       POST sign-out (clears session cookie)
+      auth/me/route.ts           GET signed-in user
+  middleware.ts              Protects pages (redirect /login) and API (401 JSON)
   components/                Shell/nav, toast system, badges, modal, task form
   lib/
     types.ts                 Shared domain types (client + server contract)
@@ -77,11 +87,14 @@ src/
     store.ts                 Repository interface + in-memory fallback + selection
     prisma-repo.ts           PostgreSQL repository (Prisma), used when DATABASE_URL is set
     seed-data.ts             Demo seed data shared by fallback and prisma/seed.ts
+    auth.ts                  Session JWT sign/verify (Edge-safe, used by middleware)
+    password.ts              scrypt password hashing (Node runtime only)
+    demo-account.ts          Demo login credentials shown on /login
     http.ts                  Uniform JSON responses and error envelope
     client.ts                Typed fetch wrapper for the REST API
 prisma/schema.prisma         PostgreSQL data model (User/Project/Task/Activity)
 prisma/migrations/           SQL migrations (applied with prisma migrate deploy)
-prisma/seed.ts               Idempotent demo seed (4 users, 4 projects, 16 tasks)
+prisma/seed.ts               Idempotent demo seed (5 users incl. demo login, 4 projects, 16 tasks)
 tests/                       vitest suites (logic + schemas)
 ```
 
@@ -95,6 +108,10 @@ Design decisions worth noting:
   implementations: `PrismaRepository` (PostgreSQL, selected automatically when `DATABASE_URL`
   is set — production on Neon) and a seeded in-memory fallback for zero-setup local dev and
   tests. Routes, validation, logic and UI are identical either way.
+- **Auth without a framework.** Passwords are scrypt-hashed with per-user salts
+  (`src/lib/password.ts`); the session is a signed JWT in an httpOnly cookie
+  (`src/lib/auth.ts`), verified in middleware for every page and API route. Unknown email
+  and wrong password return the identical 401, and the password hash never leaves the server.
 - **Honest errors.** Every failure returns a uniform envelope with proper HTTP status codes:
   `400` malformed JSON, `404` not found, `422` validation with per-field issues.
 
@@ -118,6 +135,12 @@ All responses are JSON: `{ "data": ... }` on success,
 | GET | `/api/stats` | Dashboard aggregates |
 | GET | `/api/activity?limit=50` | Newest-first activity log |
 | GET | `/api/users` | Team members (assignee picker) |
+| POST | `/api/auth/login` | Credentials sign-in; sets httpOnly session cookie |
+| POST | `/api/auth/logout` | Sign out; clears session cookie |
+| GET | `/api/auth/me` | Signed-in user |
+
+All endpoints except `/api/auth/*` require the session cookie; unauthenticated API calls
+return `401` with the uniform error envelope.
 
 Example:
 
@@ -137,8 +160,16 @@ npm run dev        # http://localhost:3000
 ```
 
 No database or environment variables are needed locally — without `DATABASE_URL` the app
-boots with realistic seeded data (4 projects, 16 tasks, 4 team members) through the
+boots with realistic seeded data (4 projects, 16 tasks, 5 users incl. the demo login) through the
 in-memory repository. Set `DATABASE_URL` and the same app runs on PostgreSQL.
+
+Sign in with the demo account — pre-filled on the login page:
+
+- **Email:** `demo@flowforge.app`
+- **Password:** `demo1234`
+
+Set `AUTH_SECRET` (long random string, see `.env.example`) in production to sign session
+cookies; a documented dev-only fallback is used when it is unset.
 
 ### Scripts
 
@@ -175,7 +206,7 @@ To run against a real database (Neon free tier works well):
 
    ```bash
    npm run db:migrate   # prisma migrate deploy — creates tables from prisma/migrations/
-   npm run db:seed      # idempotent: 4 users, 4 projects, 16 tasks, activity entries
+   npm run db:seed      # idempotent: 5 users (incl. demo login), 4 projects, 16 tasks, activity
    ```
 
 4. Deploy. The build script runs `prisma generate && next build`, so the Prisma client is
@@ -197,6 +228,9 @@ Suites cover the core logic an employer cares about:
   dashboard aggregation incl. empty-data safety.
 - `tests/schemas.test.ts` — zod create/update/query schemas: defaults, rejections for invalid
   enums, colors, dates, empty updates and unknown filter values.
+- `tests/auth.test.ts` — scrypt hash/verify, seeded demo password, JWT session round-trip
+  and tamper rejection, login success (httpOnly cookie, no hash leaked) / wrong-password /
+  unknown-email 401s, middleware 401-JSON for API and redirect for pages.
 - `tests/repository.test.ts` — repository selection (PostgreSQL when `DATABASE_URL` is set,
   in-memory otherwise) and in-memory CRUD with its activity trail.
 

@@ -2,12 +2,13 @@
   "author": "Md. Shohrab Hossain <shohrab.hossain36@gmail.com>",
   "dependencies": {
     "@prisma/client": "^6.19.0",
+    "jose": "^6.3.1",
     "next": "^15.5.9",
     "react": "^19.2.1",
     "react-dom": "^19.2.1",
     "zod": "^3.25.76"
   },
-  "description": "FlowForge \u2014 Team Project & Task Management. Full-stack TypeScript demo built by Md. Shohrab Hossain, INFINISOFT TECHNOLOGY.",
+  "description": "FlowForge — Team Project & Task Management. Full-stack TypeScript demo built by Md. Shohrab Hossain, INFINISOFT TECHNOLOGY.",
   "devDependencies": {
     "@types/node": "^22.19.1",
     "@types/react": "^19.2.7",
