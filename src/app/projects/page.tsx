@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { api } from "@/lib/client";
+import { api, downloadTextFile } from "@/lib/client";
 import type { CreateProjectInput } from "@/lib/schemas";
 import type { ProjectStatus, ProjectWithStats, TaskView, User } from "@/lib/types";
 import { PROJECT_STATUSES } from "@/lib/types";
 import {
   AvatarStack,
+  ConfirmDialog,
   EmptyState,
   LoadingGrid,
   Modal,
@@ -16,7 +17,8 @@ import {
   ProgressBar,
   useToast,
 } from "@/components/ui";
-import { IconArrowRight, IconPlus, IconSearch } from "@/components/icons";
+import { IconArrowRight, IconDownload, IconPlus, IconSearch } from "@/components/icons";
+import { toCsv } from "@/lib/logic";
 
 const STATUS_LABEL: Record<ProjectStatus, string> = {
   active: "Active",
@@ -41,6 +43,9 @@ function ProjectsContent() {
   const [tasks, setTasks] = useState<TaskView[]>([]);
   const [editing, setEditing] = useState<ProjectWithStats | "new" | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  // Project awaiting delete confirmation, plus its in-flight state.
+  const [deleting, setDeleting] = useState<ProjectWithStats | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
   const [search, setSearch] = useState("");
 
   const load = useCallback(async () => {
@@ -90,14 +95,18 @@ function ProjectsContent() {
     }
   }
 
-  async function handleDelete(project: ProjectWithStats) {
-    if (!window.confirm(`Delete “${project.name}” and its ${project.taskCount} task(s)?`)) return;
+  async function confirmDelete() {
+    if (!deleting) return;
+    setDeleteBusy(true);
     try {
-      await api.delete(`/api/projects/${project.id}`);
-      toast("success", `Project “${project.name}” deleted`);
+      await api.delete(`/api/projects/${deleting.id}`);
+      toast("success", `Project “${deleting.name}” deleted`);
+      setDeleting(null);
       await load();
     } catch (err) {
       toast("error", err instanceof Error ? err.message : "Could not delete project");
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -112,10 +121,39 @@ function ProjectsContent() {
         title="Projects"
         description="Everything the team is working on, and how far each piece has come."
       >
-        <button type="button" className="btn-primary" onClick={() => setEditing("new")}>
-          <IconPlus className="h-4 w-4" />
-          New project
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className="btn-ghost"
+            disabled={!projects || projects.length === 0}
+            onClick={() => {
+              const rows = (projects ?? []).map((project) => [
+                project.name,
+                STATUS_LABEL[project.status],
+                project.taskCount,
+                project.doneCount,
+                `${project.progress}%`,
+                project.createdAt.slice(0, 10),
+                project.description,
+              ]);
+              downloadTextFile(
+                `flowforge-projects-${new Date().toISOString().slice(0, 10)}.csv`,
+                toCsv(
+                  ["Name", "Status", "Tasks", "Done", "Progress", "Created", "Description"],
+                  rows,
+                ),
+              );
+              toast("success", `Exported ${rows.length} project${rows.length === 1 ? "" : "s"} to CSV`);
+            }}
+          >
+            <IconDownload className="h-4 w-4" />
+            Export CSV
+          </button>
+          <button type="button" className="btn-primary" onClick={() => setEditing("new")}>
+            <IconPlus className="h-4 w-4" />
+            New project
+          </button>
+        </div>
       </PageHeader>
 
       <div className="relative mt-6 max-w-sm">
@@ -125,6 +163,7 @@ function ProjectsContent() {
         <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-faint" />
         <input
           id="project-search"
+          data-search-input
           className="input pl-9"
           placeholder="Search projects"
           value={search}
@@ -233,7 +272,7 @@ function ProjectsContent() {
                     <button
                       type="button"
                       className="text-[13px] font-medium text-danger hover:underline"
-                      onClick={() => void handleDelete(project)}
+                      onClick={() => setDeleting(project)}
                     >
                       Delete
                     </button>
@@ -244,6 +283,24 @@ function ProjectsContent() {
           </div>
         )}
       </div>
+
+      {deleting !== null && (
+        <ConfirmDialog
+          title={`Delete “${deleting.name}”?`}
+          description={
+            <>
+              This permanently deletes the project and its{" "}
+              <span className="font-medium text-ink-soft">
+                {deleting.taskCount} task{deleting.taskCount === 1 ? "" : "s"}
+              </span>
+              . This cannot be undone.
+            </>
+          }
+          busy={deleteBusy}
+          onCancel={() => setDeleting(null)}
+          onConfirm={() => void confirmDelete()}
+        />
+      )}
 
       {editing !== null && (
         <Modal title={editing === "new" ? "Create project" : "Edit project"} onClose={() => setEditing(null)}>
