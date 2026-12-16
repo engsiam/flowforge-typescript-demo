@@ -2,17 +2,18 @@
 
 import { useEffect, useState } from "react";
 import { api, timeAgo } from "@/lib/client";
-import type { ActivityEntry } from "@/lib/types";
-import { EmptyState, useToast } from "@/components/ui";
+import type { ActivityAction, ActivityEntry } from "@/lib/types";
+import { EmptyState, PageHeader, useToast } from "@/components/ui";
 
-const ACTION_ICON: Record<ActivityEntry["action"], string> = {
-  "project.created": "▤",
-  "project.updated": "✎",
-  "project.deleted": "✕",
-  "task.created": "+",
-  "task.updated": "✎",
-  "task.deleted": "✕",
-  "task.status_changed": "⇄",
+/** Dot colour by what happened — created is lime, deleted is danger. */
+const ACTION_DOT: Record<ActivityAction, string> = {
+  "project.created": "#B4F224",
+  "project.updated": "#8A8F98",
+  "project.deleted": "#F97066",
+  "task.created": "#B4F224",
+  "task.updated": "#8A8F98",
+  "task.deleted": "#F97066",
+  "task.status_changed": "#4CC2FF",
 };
 
 export default function ActivityPage() {
@@ -31,50 +32,52 @@ export default function ActivityPage() {
 
   return (
     <div className="fade-up">
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-accent-300">Audit trail</p>
-      <h1 className="mt-1 text-3xl font-extrabold tracking-tight">Activity log</h1>
-      <p className="mt-2 max-w-xl text-sm text-slate-400">
-        Every create, update, delete and board move is recorded server-side and served by{" "}
-        <code className="rounded bg-white/10 px-1.5 py-0.5 text-xs text-accent-300">GET /api/activity</code>.
-      </p>
+      <PageHeader
+        eyebrow="History"
+        title="Activity"
+        description="A record of everything that changed in the workspace, newest first."
+      />
 
       <div className="mt-6">
         {entries === null ? (
           <div className="card animate-pulse p-6" aria-label="Loading activity">
             <div className="space-y-4">
               {[0, 1, 2, 3, 4].map((index) => (
-                <div key={index} className="h-10 rounded-xl bg-white/5" />
+                <div key={index} className="h-10 rounded-md bg-raise" />
               ))}
             </div>
           </div>
         ) : entries.length === 0 ? (
           <EmptyState
             title="No activity yet"
-            message="Create a project or move a task on the board — it will show up here instantly."
+            message="Create a project or move a task on the board — it will show up here."
           />
         ) : (
-          <section className="card p-2 sm:p-3" aria-label="Activity entries">
-            <ul className="divide-y divide-white/5">
+          <section
+            className="overflow-hidden rounded-lg border border-line bg-panel shadow-panel"
+            aria-label="Activity entries"
+          >
+            <ul className="divide-y divide-line">
               {entries.map((entry) => (
-                <li key={entry.id} className="flex items-start gap-3.5 px-3 py-3.5">
+                <li
+                  key={entry.id}
+                  className="flex items-baseline gap-3 px-5 py-3.5 transition-colors duration-150 hover:bg-raise"
+                >
                   <span
                     aria-hidden
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-accent-500/25 to-violet2/25 text-sm font-bold text-accent-300"
-                  >
-                    {ACTION_ICON[entry.action]}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm leading-snug text-slate-200">{entry.message}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      <code>{entry.action}</code> · {timeAgo(entry.createdAt)} ·{" "}
-                      {new Date(entry.createdAt).toLocaleString("en-GB", {
-                        day: "numeric",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </p>
-                  </div>
+                    className="h-[7px] w-[7px] shrink-0 translate-y-[-1px] rounded-full"
+                    style={{ backgroundColor: ACTION_DOT[entry.action] }}
+                  />
+                  <p className="min-w-0 flex-1 text-[13px] leading-snug text-ink-soft">{entry.message}</p>
+                  <p className="shrink-0 text-xs tabular-nums text-ink-faint">
+                    {new Date(entry.createdAt).toLocaleString("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}{" "}
+                    · {timeAgo(entry.createdAt)}
+                  </p>
                 </li>
               ))}
             </ul>
